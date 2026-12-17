@@ -236,7 +236,7 @@ details.fold[open]{padding-bottom:12px}
 
     <div class="card">
       <h2>기분 변화</h2>
-      <div class="legend"><span class="who"><span class="dot d1"></span>빵댕이 기록</span><span class="who"><span class="dot d2"></span>뚠뚠이 관찰</span></div>
+      <div class="legend"><span class="who"><span class="dot d1"></span>나</span><span class="who"><span class="dot d2"></span>남편 관찰</span></div>
       <div class="chartbox" id="chartbox"><div class="tip" id="tip"></div></div>
       <details class="noprint" style="margin-top:8px"><summary class="muted">표로 보기</summary><div id="chartTable"></div></details>
     </div>
@@ -587,7 +587,7 @@ function groupByDate(list){
   return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
 }
 const missed = e => (e.care||[]).includes(MISSED) || e.meds==="안 먹음" || e.meds==="일부 빠뜨림";
-function dayFlags(list){
+function dayFlags(list, formal){
   const f=[]; const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
   if(list.some(e=>(e.symptoms||[]).includes(CRISIS))) f.push("극단적 생각 기록");
   const m = avg(list.map(e=>e.mood)); if(m!=null && m<=3) f.push("기분 매우 낮음");
@@ -596,7 +596,7 @@ function dayFlags(list){
   if(list.some(e=>e.anxiety!=null && e.anxiety>=8)) f.push("불안 높음");
   if(list.some(missed)) f.push("약 빠뜨림");
   const mm=avg(me.map(e=>e.mood)), hm=avg(hb.map(e=>e.mood));
-  if(mm!=null && hm!=null && Math.abs(mm-hm)>=3) f.push("빵댕이·뚠뚠이 평가 차이 큼");
+  if(mm!=null && hm!=null && Math.abs(mm-hm)>=3) f.push(formal?"나·남편 평가 차이 큼":"빵댕이·뚠뚠이 평가 차이 큼");
   return f;
 }
 
@@ -676,8 +676,8 @@ function renderReport(){
   const lowDays=[...byDate.values()].filter(l=>{const m=avg(l.map(e=>e.mood)); return m!=null&&m<=3;}).length;
   const missedDays=[...byDate.values()].filter(l=>l.some(missed)).length;
   const k = [
-    ["빵댕이 평균 기분", f1(avg(me.map(e=>e.mood))), "/10"],
-    ["뚠뚠이 관찰 평균 기분", f1(avg(hb.map(e=>e.mood))), "/10"],
+    ["내 평균 기분", f1(avg(me.map(e=>e.mood))), "/10"],
+    ["남편 관찰 평균 기분", f1(avg(hb.map(e=>e.mood))), "/10"],
     ["평균 수면", f1(avg(list.map(e=>e.sleep))), "시간"],
     ["평균 불안", f1(avg(list.map(e=>e.anxiety))), "/10"],
     ["기분 3 이하인 날", String(lowDays), "일"],
@@ -689,7 +689,7 @@ function renderReport(){
   // chart data
   const series = days.map(d=>{ const l=byDate.get(d)||[]; return {d, me:avg(l.filter(e=>e.author==="me").map(e=>e.mood)), hb:avg(l.filter(e=>e.author==="husband").map(e=>e.mood)), sl:avg(l.map(e=>e.sleep))}; });
   drawChart(series);
-  const tb=el("table"); tb.append(el("tr",null, el("th",{text:"날짜"}), el("th",{text:"빵댕이 기분"}), el("th",{text:"뚠뚠이 관찰"}), el("th",{text:"수면"})));
+  const tb=el("table"); tb.append(el("tr",null, el("th",{text:"날짜"}), el("th",{text:"내 기분"}), el("th",{text:"남편 관찰"}), el("th",{text:"수면"})));
   series.filter(s=>s.me!=null||s.hb!=null||s.sl!=null).forEach(s=>tb.append(el("tr",null, el("td",{text:prettyDate(s.d)}), el("td",{text:f1(s.me)}), el("td",{text:f1(s.hb)}), el("td",{text:s.sl==null?"–":f1(s.sl)+"h"}))));
   $("#chartTable").textContent=""; $("#chartTable").append(tb);
 
@@ -740,13 +740,13 @@ function renderReport(){
 
   // flags
   const fd=$("#flagDays"); fd.textContent="";
-  const flagged=[...byDate.entries()].map(([d,l])=>({d,l,f:dayFlags(l)})).filter(x=>x.f.length);
+  const flagged=[...byDate.entries()].map(([d,l])=>({d,l,f:dayFlags(l,true)})).filter(x=>x.f.length);
   if(!flagged.length) fd.append(el("div",{class:"muted",text:"이 기간에 특별히 표시된 날은 없어요."}));
   flagged.forEach(({d,l,f})=>{
     const c=el("div",{style:"padding:8px 0;border-bottom:1px solid var(--line)"});
     c.append(el("b",{text:prettyDate(d)+" "}));
     f.forEach(x=>c.append(el("span",{class:"flag",text:x})));
-    l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>c.append(el("div",{class:"muted",style:"margin-top:3px",text:`${entryTime(e)} ${e.author==="husband"?"뚠뚠이 관찰":"빵댕이"}: ${[e.events,e.note].filter(Boolean).join(" / ")}`})));
+    l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>c.append(el("div",{class:"muted",style:"margin-top:3px",text:`${entryTime(e)} ${e.author==="husband"?"남편 관찰":"나"}: ${[e.events,e.note].filter(Boolean).join(" / ")}`})));
     fd.append(c);
   });
 
@@ -779,7 +779,7 @@ function drawChart(series){
     const i=Math.max(0,Math.min(n-1, n<=1?0:Math.round((px-L)/((W-L-R)/(n-1))))); const p=series[i];
     cross.setAttribute("x1",x(i)); cross.setAttribute("x2",x(i)); cross.setAttribute("visibility","visible");
     tip.textContent=""; tip.append(el("div",{style:"font-weight:600",text:prettyDate(p.d)}),
-      el("div",null, el("span",{class:"dot d1"})," 빵댕이 ", f1(p.me)), el("div",null, el("span",{class:"dot d2"})," 뚠뚠이 관찰 ", f1(p.hb)),
+      el("div",null, el("span",{class:"dot d1"})," 나 ", f1(p.me)), el("div",null, el("span",{class:"dot d2"})," 남편 관찰 ", f1(p.hb)),
       el("div",{class:"muted",text:"수면 "+(p.sl==null?"–":f1(p.sl)+"h")}));
     tip.style.display="block"; const bx=box.getBoundingClientRect(); let lx=ev.clientX-bx.left+12; if(lx+tip.offsetWidth>bx.width) lx=ev.clientX-bx.left-tip.offsetWidth-12;
     tip.style.left=Math.max(0,lx)+"px"; tip.style.top="8px"; };
@@ -808,13 +808,13 @@ function reportText(){
   lines.push(symSorted.length? symSorted.map(([s,n])=>`${s} ${n}일`).join(", ") : "없음");
   lines.push(""); lines.push("[주의가 필요했던 날]");
   if(!flagged.length) lines.push("없음");
-  flagged.forEach(({d,l,f})=>{ lines.push(`${prettyDate(d)}: ${f.join(", ")}`); l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>lines.push(`   ${entryTime(e)} (${e.author==="husband"?"뚠뚠이 관찰":"빵댕이"}) ${[e.events,e.note].filter(Boolean).join(" / ")}`)); });
+  flagged.forEach(({d,l,f})=>{ lines.push(`${prettyDate(d)}: ${f.join(", ")}`); l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>lines.push(`   ${entryTime(e)} (${e.author==="husband"?"남편 관찰":"나"}) ${[e.events,e.note].filter(Boolean).join(" / ")}`)); });
   lines.push(""); lines.push("[날짜별 기록]");
   [...byDate.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([d,l])=>{
     lines.push(prettyDate(d));
-    l.filter(e=>e.kind==="sleep").forEach(e=>lines.push(`  - 🌙 이날 밤 수면: ${sleepText(e)}${e.author==="husband"?" (뚠뚠이 관찰)":""}`));
+    l.filter(e=>e.kind==="sleep").forEach(e=>lines.push(`  - 🌙 이날 밤 수면: ${sleepText(e)}${e.author==="husband"?" (남편 관찰)":""}`));
     l.filter(e=>e.kind!=="sleep").sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds); if((e.care||[]).length)p.push(e.care.join("·")); (e.medsTaken||[]).forEach(m=>p.push(`${String(m.slot||"약").replace(" 복용","")} 구성(${(m.items||[]).join(", ")})`)); if(e.careNote)p.push(e.careNote); if((e.eat||[]).length)p.push("식사 "+e.eat.join("·")); if(e.eatNote)p.push(e.eatNote);
-      lines.push(`  - ${entryTime(e)} ${tod(entryTime(e))} ${e.author==="husband"?"뚠뚠이 관찰":"빵댕이"}: ${p.join(", ")}${(e.symptoms||[]).length?" | 증상: "+e.symptoms.join(", "):""}${e.events?" | 있었던 일: "+e.events:""}${e.note?" | 메모: "+e.note:""}`); });
+      lines.push(`  - ${entryTime(e)} ${tod(entryTime(e))} ${e.author==="husband"?"남편 관찰":"나"}: ${p.join(", ")}${(e.symptoms||[]).length?" | 증상: "+e.symptoms.join(", "):""}${e.events?" | 있었던 일: "+e.events:""}${e.note?" | 메모: "+e.note:""}`); });
   });
     return lines.join("\n");
 }

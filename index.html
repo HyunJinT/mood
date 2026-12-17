@@ -140,7 +140,12 @@ details.fold[open]{padding-bottom:12px}
         <div><label class="f">시간</label><input type="time" id="time"></div>
       </div>
 
-      <details class="fold"><summary>기분 상태 <span class="val" id="v-moodset"></span></summary>
+      <details class="fold"><summary>💊 약 복용 정보 <span class="val" id="v-care"></span></summary>
+      <div class="chips" id="care"></div>
+      <div class="medlist" id="medPreview"></div>
+      <input type="text" id="careNote" class="txt" placeholder="예: 불안해서 비상약 1알, 타이레놀 1알, 자기장치료 12회차"></details>
+
+      <details class="fold"><summary>🙂 기분 변화 <span class="val" id="v-moodset"></span></summary>
       <label class="f" style="margin-top:2px">기분 <small>1 매우 나쁨 · 10 매우 좋음</small></label>
       <div class="scale s10" id="mood"></div>
       <label class="f">에너지·의욕 <small>1 바닥 · 10 넘침</small></label>
@@ -150,17 +155,12 @@ details.fold[open]{padding-bottom:12px}
       <label class="f">짜증·예민함 <small>0 없음 · 10 극심</small></label>
       <div class="scale" id="irritability"></div></details>
 
-      <details class="fold"><summary>약·치료 <span class="val" id="v-care"></span></summary>
-      <div class="chips" id="care"></div>
-      <div class="medlist" id="medPreview"></div>
-      <input type="text" id="careNote" class="txt" placeholder="예: 불안해서 비상약 1알, 타이레놀 1알, 자기장치료 12회차"></details>
-
-      <details class="fold"><summary>식사·식욕 <small>먹었을 때, 당길 때마다</small> <span class="val" id="v-eat"></span></summary>
+      <details class="fold"><summary>🍽 식사 및 식욕 <span class="val" id="v-eat"></span></summary>
       <div class="chips" id="eat"></div>
       <input type="text" id="eatNote" class="txt" placeholder="예: 단 게 계속 당김, 라면 먹음, 밥 반 공기"></details>
 
       <details id="daily" class="fold">
-      <summary>🌙 수면 기록 <span class="val" id="v-daily"></span></summary>
+      <summary>🌙 수면 <span class="val" id="v-daily"></span></summary>
       <label class="f" style="margin-top:6px">어느 날 밤 잠인가요?</label>
       <input type="date" id="sleepDate">
       <div class="muted" id="sleepHint" style="margin-top:4px"></div>
@@ -187,7 +187,7 @@ details.fold[open]{padding-bottom:12px}
       </details>
 
 
-      <details class="fold"><summary>증상·상태 <span class="val" id="v-symptoms"></span></summary>
+      <details class="fold"><summary>⚠ 증상·상태 <span class="val" id="v-symptoms"></span></summary>
       <div class="chips" id="symptoms"></div></details>
 
       <div id="crisis" class="notice hidden">
@@ -195,10 +195,10 @@ details.fold[open]{padding-bottom:12px}
         <b>자살예방상담전화 109</b>(24시간) 또는 <b>119</b>에 바로 연락하세요.
       </div>
 
-      <details class="fold"><summary>지금 상황·있었던 일 <span class="val" id="v-events"></span></summary>
+      <details class="fold"><summary>📝 상황·있었던 일 <span class="val" id="v-events"></span></summary>
       <textarea id="events" placeholder="예: 회사에서 발표 후, 가족과 다툼, 생리 시작, 약 먹고 1시간 뒤 등"></textarea></details>
 
-      <details class="fold"><summary>메모 <span class="val" id="v-note"></span></summary>
+      <details class="fold"><summary>✏ 메모 <span class="val" id="v-note"></span></summary>
       <textarea id="note" placeholder="오늘 느낀 점, 남편이 본 모습, 의사에게 묻고 싶은 것 등"></textarea></details>
 
       <div style="margin-top:16px;display:flex;gap:8px">

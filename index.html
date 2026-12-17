@@ -43,6 +43,7 @@ label.f small{font-weight:400;color:var(--ink2)}
 .scale-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:3px}
 input[type=date],input[type=time],input[type=number],textarea,select{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
 textarea{min-height:84px;resize:vertical}
+input.txt{margin-top:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
 .row{display:flex;gap:10px}.row>*{flex:1}
 .chips{display:flex;flex-wrap:wrap;gap:6px}
 .chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;font-size:14px}
@@ -142,30 +143,41 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-v
       <label class="f">짜증·예민함 <small>0 없음 · 10 극심</small></label>
       <div class="scale" id="irritability"></div>
 
-      <details id="daily" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px">
-      <summary style="font-weight:600;font-size:14px;padding:8px 0">하루 한 번 항목 (수면·식욕)</summary>
-      <div class="row">
-        <div>
-          <label class="f">수면 시간</label>
-          <input type="number" id="sleep" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 6.5">
-        </div>
-        <div>
-          <label class="f">수면의 질</label>
-          <select id="sleepQ"><option value="">선택</option><option>좋음</option><option>보통</option><option>나쁨</option><option>거의 못 잠</option></select>
-        </div>
-      </div>
+      <label class="f">약·치료</label>
+      <div class="chips" id="care"></div>
+      <input type="text" id="careNote" class="txt" placeholder="예: 진통제 타이레놀 1알, 자기장치료 12회차">
 
+      <label class="f">식사·식욕 <small>먹었을 때, 당길 때마다</small></label>
+      <div class="chips" id="eat"></div>
+      <input type="text" id="eatNote" class="txt" placeholder="예: 단 게 계속 당김, 라면 먹음, 밥 반 공기">
+
+      <details id="daily" style="margin-top:16px;border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px">
+      <summary style="font-weight:600;font-size:14px;padding:8px 0">🌙 수면 기록 <small class="muted" style="font-weight:400">아무 때나 날짜 골라서</small></summary>
+      <label class="f" style="margin-top:6px">어느 날 밤 잠인가요?</label>
+      <input type="date" id="sleepDate">
+      <div class="muted" id="sleepHint" style="margin-top:4px"></div>
+      <div class="muted" style="margin-top:10px">워치(삼성헬스)에 나온 값을 그대로 적어주세요. 아는 것만 적어도 돼요.</div>
+      <label class="f">실제 수면 시간</label>
+      <div class="row">
+        <div style="display:flex;align-items:center;gap:6px"><input type="number" id="sleepH" inputmode="numeric" min="0" max="24" placeholder="6"><span>시간</span></div>
+        <div style="display:flex;align-items:center;gap:6px"><input type="number" id="sleepM" inputmode="numeric" min="0" max="59" placeholder="42"><span>분</span></div>
+      </div>
+      <div class="row">
+        <div><label class="f">취침 시각</label><input type="time" id="bed"></div>
+        <div><label class="f">기상 시각</label><input type="time" id="wake"></div>
+      </div>
       <div class="row">
         <div>
-          <label class="f">식욕</label>
-          <select id="appetite"><option value="">선택</option><option>감소</option><option>보통</option><option>증가</option></select>
+          <label class="f">수면 점수 <small>워치</small></label>
+          <input type="number" id="sleepScore" inputmode="numeric" min="0" max="100" placeholder="예: 78">
+        </div>
+        <div>
+          <label class="f">수면의 질 <small>느낌</small></label>
+          <select id="sleepQ"><option value="">선택</option><option>좋음</option><option>보통</option><option>나쁨</option><option>자다 깸</option><option>거의 못 잠</option></select>
         </div>
       </div>
       </details>
 
-      <label class="f">약·치료</label>
-      <div class="chips" id="care"></div>
-      <input type="text" id="careNote" placeholder="예: 진통제 타이레놀 1알, 자기장치료 12회차" style="margin-top:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit">
 
       <label class="f">해당하는 증상·상태</label>
       <div class="chips" id="symptoms"></div>
@@ -228,6 +240,11 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-v
     </div>
 
     <div class="card">
+      <h2>식사·식욕</h2>
+      <div id="eatSum"></div>
+    </div>
+
+    <div class="card">
       <h2>시간대별 패턴</h2>
       <div id="todPattern"></div>
     </div>
@@ -278,10 +295,12 @@ window.APP_CONFIG = {
 <script>
 (function(){
 "use strict";
-const SYMPTOMS = ["우울감","무기력","눈물이 남","불면","과다수면","집중력 저하","공황·두근거림","과민·분노","들뜸·과활동","충동적 행동","말이 많아짐","사람 피하기","두통·신체통증","식사 거름","폭식","음주"];
+const SYMPTOMS = ["우울감","무기력","눈물이 남","불면","과다수면","집중력 저하","공황·두근거림","과민·분노","들뜸·과활동","충동적 행동","말이 많아짐","사람 피하기","두통·신체통증","음주"];
 const CRISIS = "죽고 싶은 생각·자해 충동";
 const CARE = ["아침약 복용","저녁약 복용","진통제 복용","자기장치료(TMS)","약 빠뜨림"];
 const MISSED = "약 빠뜨림";
+const EAT = ["아침","점심","저녁","간식·야식","식욕 당김","폭식","식욕 없음","식사 거름"];
+const CRAVE = ["식욕 당김","폭식"];
 const AUTH = {me:"본인", husband:"남편"};
 
 const $ = s => document.querySelector(s);
@@ -300,7 +319,7 @@ const prettyDate = s => { const [y,m,d]=s.split("-").map(Number); const dt=new D
 const store = { get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} } };
 
 /* ---------- form ---------- */
-const state = { author: store.get("author") || "", editId: null, sym: new Set(), care: new Set() };
+const state = { author: store.get("author") || "", editId: null, sym: new Set(), care: new Set(), eat: new Set() };
 function buildScale(id, from, to){
   const box = $("#"+id);
   for(let i=from;i<=to;i++){ const b=el("button",{type:"button","data-v":i,"aria-pressed":"false",text:i}); box.append(b); }
@@ -330,9 +349,9 @@ setTimeout(loadDraft,0);
 function resetForm(){
   state.editId=null; state.sym.clear();
   ["mood","energy","anxiety","irritability"].forEach(id=>setScale(id,null));
-  ["sleep","events","note","careNote"].forEach(id=>$("#"+id).value="");
-  ["sleepQ","appetite"].forEach(id=>$("#"+id).value="");
-  state.care.clear(); paintCare();
+  ["sleepH","sleepM","sleepScore","bed","wake","events","note","careNote","eatNote","sleepQ"].forEach(id=>$("#"+id).value="");
+  $("#sleepDate").value=defaultSleepDate(); sleepHint(); $("#daily").open=false;
+  state.care.clear(); paintCare(); state.eat.clear(); paintEat();
   symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
   $("#crisis").classList.add("hidden");
   store.set(DRAFT_KEY,""); $("#draftNote").classList.add("hidden");
@@ -341,13 +360,15 @@ function resetForm(){
 function loadIntoForm(e){
   state.editId=e.id; state.author=e.author; renderAuthor();
   $("#date").value=e.date; $("#time").value=entryTime(e); setScale("mood",e.mood); setScale("energy",e.energy); setScale("anxiety",e.anxiety); setScale("irritability",e.irritability);
-  $("#sleep").value = e.sleep ?? ""; $("#sleepQ").value=e.sleepQ||""; $("#appetite").value=e.appetite||""; $("#careNote").value=e.careNote||"";
+  $("#sleepH").value = e.sleep!=null ? Math.floor(Math.round(e.sleep*60)/60) : ""; $("#sleepM").value = e.sleep!=null ? Math.round(e.sleep*60)%60 : ""; $("#sleepScore").value = e.sleepScore ?? ""; $("#sleepQ").value=e.sleepQ||""; $("#careNote").value=e.careNote||""; $("#eatNote").value=e.eatNote||"";
+  $("#bed").value=e.bed||""; $("#wake").value=e.wake||""; $("#sleepDate").value = e.kind==="sleep" ? e.date : defaultSleepDate(); sleepHint();
+  state.eat=new Set(e.eat||[]); paintEat();
   state.care=new Set(e.care||[]); paintCare();
   $("#events").value=e.events||""; $("#note").value=e.note||"";
   state.sym = new Set(e.symptoms||[]);
   symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.sym.has(b.dataset.v))));
   $("#crisis").classList.toggle("hidden", !state.sym.has(CRISIS));
-  $("#daily").open = !!(e.sleep!=null||e.sleepQ||e.appetite);
+  $("#daily").open = e.kind==="sleep";
   $("#formTitle").textContent = prettyDate(e.date)+" "+entryTime(e)+" 기록 수정"; $("#save").textContent="수정 저장"; $("#cancelEdit").classList.remove("hidden");
   showTab("write"); window.scrollTo({top:0,behavior:"smooth"});
 }
@@ -357,17 +378,30 @@ const careBox = $("#care");
 CARE.forEach(c=>{ const b=el("button",{type:"button","aria-pressed":"false",text:c}); if(c===MISSED) b.className="danger"; b.dataset.v=c; careBox.append(b); });
 careBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const v=b.dataset.v;
   if(state.care.has(v)) state.care.delete(v); else state.care.add(v); b.setAttribute("aria-pressed", String(state.care.has(v))); });
+const eatBox = $("#eat");
+EAT.forEach(c=>{ const b=el("button",{type:"button","aria-pressed":"false",text:c}); b.dataset.v=c; eatBox.append(b); });
+eatBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const v=b.dataset.v;
+  if(state.eat.has(v)) state.eat.delete(v); else state.eat.add(v); b.setAttribute("aria-pressed", String(state.eat.has(v))); });
+const paintEat = () => eatBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.eat.has(b.dataset.v))));
+
+const addDays = (s,n) => { const [y,m,d]=s.split("-").map(Number); const t=new Date(y,m-1,d+n); return ymd(t); };
+const defaultSleepDate = () => new Date().getHours() < 15 ? addDays(today(),-1) : today();
+const md = s => { const [,m,d]=s.split("-").map(Number); return `${m}월 ${d}일`; };
+function sleepHint(){ const v=$("#sleepDate").value; $("#sleepHint").textContent = v ? `${md(v)} 밤에 잠들어서 ${md(addDays(v,1))} 아침에 깬 잠` : ""; }
+const hm2 = h => { if(h==null) return ""; const t=Math.round(h*60); return `${Math.floor(t/60)}시간${t%60?` ${t%60}분`:""}`; };
+$("#sleepDate").addEventListener("change", sleepHint);
+$("#sleepDate").value = defaultSleepDate(); sleepHint();
 const paintCare = () => careBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.care.has(b.dataset.v))));
 
 /* ---------- 작성 중 자동 보관 ---------- */
 const DRAFT_KEY="moodDraft";
-const TXT=["date","time","sleep","sleepQ","appetite","careNote","events","note"];
+const TXT=["date","time","sleepDate","bed","wake","sleepH","sleepM","sleepScore","sleepQ","careNote","eatNote","events","note"];
 function saveDraft(){
   if(state.editId) return;
-  const d={author:state.author, sym:[...state.sym], care:[...state.care]};
+  const d={author:state.author, sym:[...state.sym], care:[...state.care], eat:[...state.eat]};
   TXT.forEach(id=>d[id]=$("#"+id).value);
   ["mood","energy","anxiety","irritability"].forEach(id=>d[id]=scaleVal(id));
-  const has = d.sym.length || d.care.length || d.careNote || d.mood!=null || d.energy!=null || d.anxiety!=null || d.irritability!=null || d.sleep || d.sleepQ || d.appetite || d.meds || d.events || d.note;
+  const has = d.sym.length || d.care.length || d.careNote || d.eat.length || d.eatNote || d.bed || d.wake || d.sleepH || d.sleepM || d.sleepScore || d.mood!=null || d.energy!=null || d.anxiety!=null || d.irritability!=null || d.sleep || d.sleepQ || d.appetite || d.meds || d.events || d.note;
   store.set(DRAFT_KEY, has? JSON.stringify(d) : "");
 }
 function loadDraft(){
@@ -379,7 +413,8 @@ function loadDraft(){
   symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.sym.has(b.dataset.v))));
   $("#crisis").classList.toggle("hidden", !state.sym.has(CRISIS));
   state.care=new Set(d.care||[]); paintCare();
-  if(d.sleep||d.sleepQ||d.appetite) $("#daily").open=true;
+  state.eat=new Set(d.eat||[]); paintEat(); sleepHint();
+  if(d.sleepH||d.sleepM||d.sleepScore||d.sleepQ||d.bed||d.wake) $("#daily").open=true;
   $("#draftNote").classList.remove("hidden");
 }
 const formCard=$("#tab-write");
@@ -441,7 +476,7 @@ async function firebaseBackend(){
     signIn:async()=>{ const p=new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"});
       try{ await signInWithPopup(auth,p); }catch(e){ if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment")) await signInWithRedirect(auth,p); else throw e; } },
     signOut:()=>signOut(auth),
-    subscribe:(cb,err)=>rt.onValue(rt.ref(rdb,path), snap=>{ const v=snap.val()||{}; const arr=x=>Array.isArray(x)?x:Object.values(x||{}); cb(Object.keys(v).map(id=>Object.assign({id},v[id],{symptoms:arr(v[id].symptoms),care:arr(v[id].care)}))); }, err),
+    subscribe:(cb,err)=>rt.onValue(rt.ref(rdb,path), snap=>{ const v=snap.val()||{}; const arr=x=>Array.isArray(x)?x:Object.values(x||{}); cb(Object.keys(v).map(id=>Object.assign({id},v[id],{symptoms:arr(v[id].symptoms),care:arr(v[id].care),eat:arr(v[id].eat)}))); }, err),
     set:(id,rec)=>{ const clean={}; for(const k in rec) if(rec[k]!==null && rec[k]!=="" && !(Array.isArray(rec[k])&&!rec[k].length)) clean[k]=rec[k]; return rt.set(rt.ref(rdb,path+"/"+id),clean); },
     remove:id=>rt.remove(rt.ref(rdb,path+"/"+id))
   };
@@ -470,25 +505,30 @@ $("#save").addEventListener("click", async ()=>{
   if(!state.author){ toast("작성자를 먼저 선택해 주세요"); $("#author").scrollIntoView({behavior:"smooth",block:"center"}); return; }
   if(!db){ toast("저장소에 연결되지 않았어요"); return; }
   const date = $("#date").value || today();
-  const sleepRaw = $("#sleep").value.trim();
+  const sH=$("#sleepH").value.trim(), sM=$("#sleepM").value.trim(), sc=$("#sleepScore").value.trim();
   const rec = {
     date, time: $("#time").value || nowHM(), author: state.author,
     mood: scaleVal("mood"), energy: scaleVal("energy"), anxiety: scaleVal("anxiety"), irritability: scaleVal("irritability"),
-    sleep: sleepRaw===""?null:Math.max(0,Math.min(24,Number(sleepRaw))),
-    sleepQ: $("#sleepQ").value||null, appetite: $("#appetite").value||null,
     care: [...state.care], careNote: $("#careNote").value.trim(),
+    eat: [...state.eat], eatNote: $("#eatNote").value.trim(),
     symptoms: [...state.sym], events: $("#events").value.trim(), note: $("#note").value.trim(),
     by: uid||null
   };
-  const empty = rec.mood==null && rec.energy==null && rec.anxiety==null && rec.irritability==null && rec.sleep==null && !rec.symptoms.length && !rec.events && !rec.note && !rec.sleepQ && !rec.appetite && !rec.care.length && !rec.careNote;
-  if(empty){ toast("기분 점수나 메모 중 하나는 적어주세요"); return; }
+  const srec = { kind:"sleep", date: $("#sleepDate").value || defaultSleepDate(), author: state.author,
+    bed: $("#bed").value||null, wake: $("#wake").value||null,
+    sleep: (sH===""&&sM==="") ? null : Math.max(0,Math.min(24,(Number(sH)||0)+(Number(sM)||0)/60)),
+    sleepScore: sc===""?null:Math.max(0,Math.min(100,Number(sc))), sleepQ: $("#sleepQ").value||null, by: uid||null };
+  const moodEmpty = rec.mood==null && rec.energy==null && rec.anxiety==null && rec.irritability==null && !rec.symptoms.length && !rec.events && !rec.note && !rec.care.length && !rec.careNote && !rec.eat.length && !rec.eatNote;
+  const sleepEmpty = srec.sleep==null && srec.sleepScore==null && !srec.sleepQ && !srec.bed && !srec.wake;
+  if(moodEmpty && sleepEmpty){ toast("기분 점수나 메모 중 하나는 적어주세요"); return; }
   saving=true; $("#save").disabled=true;
   try{
-    const id = state.editId || (Date.now().toString(36)+Math.random().toString(36).slice(2,7));
+    const newId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
     const prev = state.editId ? entries.find(x=>x.id===state.editId) : null;
-    rec.createdAt = prev && prev.createdAt ? prev.createdAt : Date.now();
-    rec.updatedAt = Date.now();
-    await db.set(id, rec);
+    const editSleep = prev && prev.kind==="sleep";
+    const now = Date.now();
+    if(!moodEmpty){ const id = (prev && !editSleep) ? prev.id : newId(); rec.createdAt = (prev && !editSleep && prev.createdAt) || now; rec.updatedAt = now; await db.set(id, rec); }
+    if(!sleepEmpty){ const id = editSleep ? prev.id : newId()+"s"; srec.createdAt = (editSleep && prev.createdAt) || now; srec.updatedAt = now; await db.set(id, srec); }
     toast(state.editId ? "수정했어요" : "저장했어요");
     const hadCrisis = rec.symptoms.includes(CRISIS);
     resetForm();
@@ -527,15 +567,18 @@ function dayFlags(list){
 }
 
 /* ---------- 날짜별 정리 ---------- */
+const sleepText = e => [e.sleep!=null?`수면 ${hm2(e.sleep)}`:null, (e.bed&&e.wake)?`${e.bed} 취침 ~ ${e.wake} 기상`:(e.bed?`${e.bed} 취침`:(e.wake?`${e.wake} 기상`:null)), e.sleepScore!=null?`점수 ${e.sleepScore}`:null, e.sleepQ?`느낌 ${e.sleepQ}`:null].filter(Boolean).join(" · ");
 function renderEntry(e){
   const box = el("div",{class:"entry"});
   const hm = entryTime(e);
-  const who = el("span",{class:"who"}, el("b",{text:`${tod(hm)} ${hm}`,style:"min-width:82px"}), el("span",{class:"dot "+(e.author==="me"?"d1":"d2")}), e.author==="husband"?"남편 관찰":"본인");
+  const isSleep = e.kind==="sleep";
+  const who = el("span",{class:"who"}, el("b",{text: isSleep ? "🌙 이날 밤 수면" : `${tod(hm)} ${hm}`,style:"min-width:82px"}), el("span",{class:"dot "+(e.author==="me"?"d1":"d2")}), e.author==="husband"?"남편 관찰":"본인");
   const acts = el("span",{class:"acts"});
   const eb = el("button",{type:"button",text:"수정"}); eb.onclick=()=>loadIntoForm(e);
   const db_ = el("button",{type:"button",text:"삭제"}); db_.onclick=()=>removeEntry(e.id);
   acts.append(eb,db_);
   box.append(el("div",{class:"meta"}, who, acts));
+  if(isSleep){ box.append(el("div",{style:"margin-top:4px",text:sleepText(e)||"–"})); return box; }
   const parts=[];
   if(e.mood!=null) parts.push(`기분 ${e.mood}`); if(e.energy!=null) parts.push(`에너지 ${e.energy}`);
   if(e.anxiety!=null) parts.push(`불안 ${e.anxiety}`); if(e.irritability!=null) parts.push(`예민 ${e.irritability}`);
@@ -544,6 +587,7 @@ function renderEntry(e){
   const careTags = (e.care||[]);
   if(parts.length) box.append(el("div",{style:"margin-top:4px",text:parts.join(" · ")}));
   if(careTags.length || e.careNote){ const c=el("div"); careTags.forEach(s=>c.append(el("span",{class:"tag",style:"background:var(--accent-soft)",text:"💊 "+s}))); if(e.careNote) c.append(el("span",{class:"muted",style:"margin-left:4px",text:e.careNote})); box.append(c); }
+  if((e.eat||[]).length || e.eatNote){ const c=el("div"); (e.eat||[]).forEach(s=>c.append(el("span",{class:"tag",style:CRAVE.includes(s)?"background:var(--warn-soft)":"",text:"🍽 "+s}))); if(e.eatNote) c.append(el("span",{class:"muted",style:"margin-left:4px",text:e.eatNote})); box.append(c); }
   if((e.symptoms||[]).length){ const c=el("div"); e.symptoms.forEach(s=>c.append(el("span",{class:"tag",text:s}))); box.append(c); }
   if(e.events) box.append(el("div",{class:"note"}, el("b",{text:"상황: "}), e.events));
   if(e.note) box.append(el("div",{class:"note",text:e.note}));
@@ -560,9 +604,10 @@ function renderDays(){
     const st=el("div",{class:"stats"});
     st.append(el("span",null, el("span",{class:"dot d1"})," 본인 기분 ", el("b",{text:f1(avg(me.map(e=>e.mood)))})));
     st.append(el("span",null, el("span",{class:"dot d2"})," 남편 관찰 ", el("b",{text:f1(avg(hb.map(e=>e.mood)))})));
-    const sl=avg(list.map(e=>e.sleep)); st.append(el("span",null,"수면 ", el("b",{text:sl==null?"–":f1(sl)+"h"})));
+    const sl=avg(list.map(e=>e.sleep)); st.append(el("span",null,"밤 수면 ", el("b",{text:sl==null?"–":hm2(sl)})));
     card.append(st);
-    list.slice().sort(byTime).forEach(e=>card.append(renderEntry(e)));
+    list.filter(e=>e.kind==="sleep").forEach(e=>card.append(renderEntry(e)));
+    list.filter(e=>e.kind!=="sleep").sort(byTime).forEach(e=>card.append(renderEntry(e)));
     root.append(card);
   }
 }
@@ -623,10 +668,24 @@ function renderReport(){
     careNotes.slice(-8).forEach(e=>cs.append(el("div",{class:"muted",style:"margin-top:4px",text:`${prettyDate(e.date)} ${entryTime(e)} · ${e.careNote}`})));
   }
 
+  // eating summary
+  const nonSleep = list.filter(e=>e.kind!=="sleep");
+  const eatRows = EAT.map(c=>{ const es=nonSleep.filter(e=>(e.eat||[]).includes(c)); return {c, days:new Set(es.map(e=>e.date)).size, times:es.length, tods:es.map(e=>tod(entryTime(e)))}; }).filter(x=>x.times);
+  const es_=$("#eatSum"); es_.textContent="";
+  const eatNotes = nonSleep.filter(e=>e.eatNote).sort((a,b)=>(a.date+entryTime(a)).localeCompare(b.date+entryTime(b)));
+  if(!eatRows.length && !eatNotes.length) es_.append(el("div",{class:"muted",text:"이 기간에 식사·식욕 기록이 없어요."}));
+  else {
+    const t=el("table");
+    eatRows.forEach(x=>{ let extra=""; if(CRAVE.includes(x.c)){ const m=new Map(); x.tods.forEach(v=>m.set(v,(m.get(v)||0)+1)); extra=" · "+[...m.entries()].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${k} ${n}`).join(", "); }
+      t.append(el("tr",null, el("td",{text:x.c}), el("td",{style:"text-align:right",text:`${x.times}회 (${x.days}일)${extra}`}))); });
+    es_.append(t);
+    eatNotes.slice(-8).forEach(e=>es_.append(el("div",{class:"muted",style:"margin-top:4px",text:`${prettyDate(e.date)} ${entryTime(e)} · ${e.eatNote}`})));
+  }
+
   // time-of-day pattern
   const tp=$("#todPattern"); tp.textContent="";
-  const todRows = TODS.map(([name])=>{ const l=list.filter(e=>tod(entryTime(e))===name);
-    const sc=new Map(); l.forEach(e=>(e.symptoms||[]).forEach(x=>sc.set(x,(sc.get(x)||0)+1)));
+  const todRows = TODS.map(([name])=>{ const l=list.filter(e=>e.kind!=="sleep" && tod(entryTime(e))===name);
+    const sc=new Map(); l.forEach(e=>[...(e.symptoms||[]),...(e.eat||[]).filter(x=>CRAVE.includes(x))].forEach(x=>sc.set(x,(sc.get(x)||0)+1)));
     const top=[...sc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([x,n])=>`${x}(${n})`).join(", ");
     return {name,n:l.length,mood:avg(l.map(e=>e.mood)),anx:avg(l.map(e=>e.anxiety)),top}; }).filter(r=>r.n);
   if(!todRows.length) tp.append(el("div",{class:"muted",text:"이 기간에 기록이 없어요."}));
@@ -656,7 +715,7 @@ function renderReport(){
     fd.append(c);
   });
 
-  lastReport = {list, byDate, days, k, symSorted, flagged, todRows, careRows, careNotes};
+  lastReport = {list, byDate, days, k, symSorted, flagged, todRows, careRows, careNotes, eatRows, eatNotes};
 }
 
 function drawChart(series){
@@ -697,7 +756,7 @@ function drawChart(series){
 
 function reportText(){
   if(!lastReport) renderReport();
-  const {byDate,days,k,symSorted,flagged,todRows,careRows,careNotes}=lastReport;
+  const {byDate,days,k,symSorted,flagged,todRows,careRows,careNotes,eatRows,eatNotes}=lastReport;
   const lines=[];
   lines.push(`[기분·컨디션 기록 요약] ${days.length?prettyDate(days[0])+" ~ "+prettyDate(days[days.length-1]):""}`);
   lines.push(`기록한 날: ${byDate.size}일 / ${days.length}일`);
@@ -705,6 +764,9 @@ function reportText(){
   lines.push(""); lines.push("[약·치료]");
   lines.push(careRows.length? careRows.map(x=>`${x.c} ${x.times}회(${x.days}일)`).join(", ") : "기록 없음");
   careNotes.forEach(e=>lines.push(`  ${prettyDate(e.date)} ${entryTime(e)}: ${e.careNote}`));
+  lines.push(""); lines.push("[식사·식욕]");
+  lines.push(eatRows.length? eatRows.map(x=>`${x.c} ${x.times}회(${x.days}일)`).join(", ") : "기록 없음");
+  eatNotes.forEach(e=>lines.push(`  ${prettyDate(e.date)} ${entryTime(e)}: ${e.eatNote}`));
   lines.push(""); lines.push("[시간대별 패턴]");
   lines.push(todRows.length? todRows.map(r=>`${r.name}: 기록 ${r.n}개, 평균 기분 ${f1(r.mood)}, 평균 불안 ${f1(r.anx)}${r.top?", 주요 증상 "+r.top:""}`).join("\n") : "없음");
   lines.push(""); lines.push("[자주 나타난 증상]");
@@ -715,7 +777,8 @@ function reportText(){
   lines.push(""); lines.push("[날짜별 기록]");
   [...byDate.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([d,l])=>{
     lines.push(prettyDate(d));
-    l.slice().sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds); if((e.care||[]).length)p.push(e.care.join("·")); if(e.careNote)p.push(e.careNote);
+    l.filter(e=>e.kind==="sleep").forEach(e=>lines.push(`  - 🌙 이날 밤 수면: ${sleepText(e)}${e.author==="husband"?" (남편 관찰)":""}`));
+    l.filter(e=>e.kind!=="sleep").sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds); if((e.care||[]).length)p.push(e.care.join("·")); if(e.careNote)p.push(e.careNote); if((e.eat||[]).length)p.push("식사 "+e.eat.join("·")); if(e.eatNote)p.push(e.eatNote);
       lines.push(`  - ${entryTime(e)} ${tod(entryTime(e))} ${e.author==="husband"?"남편 관찰":"본인"}: ${p.join(", ")}${(e.symptoms||[]).length?" | 증상: "+e.symptoms.join(", "):""}${e.events?" | 있었던 일: "+e.events:""}${e.note?" | 메모: "+e.note:""}`); });
   });
     return lines.join("\n");

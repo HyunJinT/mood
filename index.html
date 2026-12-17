@@ -472,6 +472,7 @@ function showTab(t){
 document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b) showTab(b.dataset.tab); });
 
 /* ---------- data ---------- */
+const fixedOld=new Set();
 let db=null, uid=null, entries=[], loaded=false, unsub=null, fb=null;
 const status = (msg, err) => { const s=$("#status"); s.textContent=msg; s.classList.toggle("err", !!err); };
 const CFG = window.APP_CONFIG || {};
@@ -484,6 +485,9 @@ function subscribe(){
   unsub = db.subscribe(list=>{
     clearTimeout(loadTimer); loaded=true;
     entries = list;
+    // 예전 '두통·신체통증' 묶음 정리: 두통 또는 신체통증이 따로 함께 적힌 기록에서만 묶음 항목을 지움
+    list.forEach(e=>{ const sy=e.symptoms||[]; if(sy.includes("두통·신체통증") && (sy.includes("신체통증")||sy.includes("두통")) && !fixedOld.has(e.id)){
+      fixedOld.add(e.id); const rec=Object.assign({},e); delete rec.id; rec.symptoms=sy.filter(x=>x!=="두통·신체통증"); e.symptoms=rec.symptoms; db.set(e.id, rec).catch(()=>fixedOld.delete(e.id)); } });
     entries.sort((a,b)=> (b.date||"").localeCompare(a.date||"") || entryTime(b).localeCompare(entryTime(a)));
     status(`자동 저장됨 · 기록 ${entries.length}개`);
     renderDays();

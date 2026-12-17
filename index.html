@@ -111,6 +111,7 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-v
   <section id="tab-write">
     <div class="card">
       <h2 id="formTitle">오늘의 기록</h2>
+      <div id="draftNote" class="notice hidden" style="background:var(--accent-soft);border-color:var(--accent);margin-top:0">작성 중이던 내용을 불러왔어요. <button type="button" id="discardDraft" style="border:0;background:none;color:var(--accent);text-decoration:underline;padding:0;font-size:14px">지우고 새로 쓰기</button></div>
       <label class="f">작성자</label>
       <div class="seg" id="author">
         <button type="button" data-v="me">나 (본인)</button>
@@ -136,7 +137,7 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-v
       <div class="scale" id="irritability"></div>
 
       <details id="daily" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px">
-      <summary style="font-weight:600;font-size:14px;padding:8px 0">하루 한 번 항목 (수면·식욕·약)</summary>
+      <summary style="font-weight:600;font-size:14px;padding:8px 0">하루 한 번 항목 (수면·식욕)</summary>
       <div class="row">
         <div>
           <label class="f">수면 시간</label>
@@ -153,12 +154,12 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-v
           <label class="f">식욕</label>
           <select id="appetite"><option value="">선택</option><option>감소</option><option>보통</option><option>증가</option></select>
         </div>
-        <div>
-          <label class="f">약 복용</label>
-          <select id="meds"><option value="">선택</option><option>복용함</option><option>일부 빠뜨림</option><option>안 먹음</option><option>해당 없음</option></select>
-        </div>
       </div>
       </details>
+
+      <label class="f">약·치료</label>
+      <div class="chips" id="care"></div>
+      <input type="text" id="careNote" placeholder="예: 진통제 타이레놀 1알, 자기장치료 12회차" style="margin-top:8px;width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit">
 
       <label class="f">해당하는 증상·상태</label>
       <div class="chips" id="symptoms"></div>
@@ -181,7 +182,7 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-v
         <button class="btn ghost hidden" id="cancelEdit" type="button">수정 취소</button>
       </div>
     </div>
-    <p class="muted">하루에 여러 번, 생각날 때마다 짧게 적어도 돼요. 기분 점수나 메모 하나만 있어도 저장돼요. 저장하면 자동으로 서버에 보관되고, 남편과 나 모두 어느 기기에서나 같은 기록을 볼 수 있어요.</p>
+    <p class="muted">하루에 여러 번, 생각날 때마다 짧게 적어도 돼요. 기분 점수나 메모 하나만 있어도 저장돼요. 쓰는 중인 내용은 이 기기에 자동으로 보관되고, '저장하기'를 누르면 서버에 저장돼서 남편과 나 모두 어느 기기에서나 같은 기록을 볼 수 있어요.</p>
   </section>
 
   <!-- 날짜별 정리 -->
@@ -213,6 +214,11 @@ th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-v
       <div class="legend"><span class="who"><span class="dot d1"></span>본인 기록</span><span class="who"><span class="dot d2"></span>남편 관찰</span></div>
       <div class="chartbox" id="chartbox"><div class="tip" id="tip"></div></div>
       <details class="noprint" style="margin-top:8px"><summary class="muted">표로 보기</summary><div id="chartTable"></div></details>
+    </div>
+
+    <div class="card">
+      <h2>약·치료 기록</h2>
+      <div id="careSum"></div>
     </div>
 
     <div class="card">
@@ -268,6 +274,8 @@ window.APP_CONFIG = {
 "use strict";
 const SYMPTOMS = ["우울감","무기력","눈물이 남","불면","과다수면","집중력 저하","공황·두근거림","과민·분노","들뜸·과활동","충동적 행동","말이 많아짐","사람 피하기","두통·신체통증","식사 거름","폭식","음주"];
 const CRISIS = "죽고 싶은 생각·자해 충동";
+const CARE = ["아침약 복용","저녁약 복용","진통제 복용","자기장치료(TMS)","약 빠뜨림"];
+const MISSED = "약 빠뜨림";
 const AUTH = {me:"본인", husband:"남편"};
 
 const $ = s => document.querySelector(s);
@@ -286,7 +294,7 @@ const prettyDate = s => { const [y,m,d]=s.split("-").map(Number); const dt=new D
 const store = { get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} } };
 
 /* ---------- form ---------- */
-const state = { author: store.get("author") || "", editId: null, sym: new Set() };
+const state = { author: store.get("author") || "", editId: null, sym: new Set(), care: new Set() };
 function buildScale(id, from, to){
   const box = $("#"+id);
   for(let i=from;i<=to;i++){ const b=el("button",{type:"button","data-v":i,"aria-pressed":"false",text:i}); box.append(b); }
@@ -311,29 +319,68 @@ function renderAuthor(){ $("#author").querySelectorAll("button").forEach(b=>b.se
 $("#author").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; state.author=b.dataset.v; store.set("author",state.author); renderAuthor(); });
 renderAuthor();
 $("#date").value = today(); $("#time").value = nowHM();
+setTimeout(loadDraft,0);
 
 function resetForm(){
   state.editId=null; state.sym.clear();
   ["mood","energy","anxiety","irritability"].forEach(id=>setScale(id,null));
-  ["sleep","events","note"].forEach(id=>$("#"+id).value="");
-  ["sleepQ","appetite","meds"].forEach(id=>$("#"+id).value="");
+  ["sleep","events","note","careNote"].forEach(id=>$("#"+id).value="");
+  ["sleepQ","appetite"].forEach(id=>$("#"+id).value="");
+  state.care.clear(); paintCare();
   symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
   $("#crisis").classList.add("hidden");
+  store.set(DRAFT_KEY,""); $("#draftNote").classList.add("hidden");
   $("#date").value=today(); $("#time").value=nowHM(); $("#formTitle").textContent="오늘의 기록"; $("#save").textContent="저장하기"; $("#cancelEdit").classList.add("hidden");
 }
 function loadIntoForm(e){
   state.editId=e.id; state.author=e.author; renderAuthor();
   $("#date").value=e.date; $("#time").value=entryTime(e); setScale("mood",e.mood); setScale("energy",e.energy); setScale("anxiety",e.anxiety); setScale("irritability",e.irritability);
-  $("#sleep").value = e.sleep ?? ""; $("#sleepQ").value=e.sleepQ||""; $("#appetite").value=e.appetite||""; $("#meds").value=e.meds||"";
+  $("#sleep").value = e.sleep ?? ""; $("#sleepQ").value=e.sleepQ||""; $("#appetite").value=e.appetite||""; $("#careNote").value=e.careNote||"";
+  state.care=new Set(e.care||[]); paintCare();
   $("#events").value=e.events||""; $("#note").value=e.note||"";
   state.sym = new Set(e.symptoms||[]);
   symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.sym.has(b.dataset.v))));
   $("#crisis").classList.toggle("hidden", !state.sym.has(CRISIS));
-  $("#daily").open = !!(e.sleep!=null||e.sleepQ||e.appetite||e.meds);
+  $("#daily").open = !!(e.sleep!=null||e.sleepQ||e.appetite);
   $("#formTitle").textContent = prettyDate(e.date)+" "+entryTime(e)+" 기록 수정"; $("#save").textContent="수정 저장"; $("#cancelEdit").classList.remove("hidden");
   showTab("write"); window.scrollTo({top:0,behavior:"smooth"});
 }
 $("#cancelEdit").addEventListener("click", resetForm);
+
+const careBox = $("#care");
+CARE.forEach(c=>{ const b=el("button",{type:"button","aria-pressed":"false",text:c}); if(c===MISSED) b.className="danger"; b.dataset.v=c; careBox.append(b); });
+careBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const v=b.dataset.v;
+  if(state.care.has(v)) state.care.delete(v); else state.care.add(v); b.setAttribute("aria-pressed", String(state.care.has(v))); });
+const paintCare = () => careBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.care.has(b.dataset.v))));
+
+/* ---------- 작성 중 자동 보관 ---------- */
+const DRAFT_KEY="moodDraft";
+const TXT=["date","time","sleep","sleepQ","appetite","careNote","events","note"];
+function saveDraft(){
+  if(state.editId) return;
+  const d={author:state.author, sym:[...state.sym], care:[...state.care]};
+  TXT.forEach(id=>d[id]=$("#"+id).value);
+  ["mood","energy","anxiety","irritability"].forEach(id=>d[id]=scaleVal(id));
+  const has = d.sym.length || d.care.length || d.careNote || d.mood!=null || d.energy!=null || d.anxiety!=null || d.irritability!=null || d.sleep || d.sleepQ || d.appetite || d.meds || d.events || d.note;
+  store.set(DRAFT_KEY, has? JSON.stringify(d) : "");
+}
+function loadDraft(){
+  let d=null; try{ d=JSON.parse(store.get(DRAFT_KEY)||"null"); }catch(e){}
+  if(!d) return;
+  TXT.forEach(id=>{ if(d[id]!=null && d[id]!=="") $("#"+id).value=d[id]; });
+  ["mood","energy","anxiety","irritability"].forEach(id=>setScale(id,d[id]));
+  state.sym=new Set(d.sym||[]);
+  symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.sym.has(b.dataset.v))));
+  $("#crisis").classList.toggle("hidden", !state.sym.has(CRISIS));
+  state.care=new Set(d.care||[]); paintCare();
+  if(d.sleep||d.sleepQ||d.appetite) $("#daily").open=true;
+  $("#draftNote").classList.remove("hidden");
+}
+const formCard=$("#tab-write");
+formCard.addEventListener("input", ()=>setTimeout(saveDraft,0));
+formCard.addEventListener("change", ()=>setTimeout(saveDraft,0));
+formCard.addEventListener("click", e=>{ if(e.target.closest("button")) setTimeout(saveDraft,0); });
+$("#discardDraft").addEventListener("click", ()=>{ store.set(DRAFT_KEY,""); resetForm(); });
 
 /* ---------- tabs ---------- */
 function showTab(t){
@@ -388,7 +435,7 @@ async function firebaseBackend(){
     signIn:async()=>{ const p=new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"});
       try{ await signInWithPopup(auth,p); }catch(e){ if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment")) await signInWithRedirect(auth,p); else throw e; } },
     signOut:()=>signOut(auth),
-    subscribe:(cb,err)=>rt.onValue(rt.ref(rdb,path), snap=>{ const v=snap.val()||{}; cb(Object.keys(v).map(id=>Object.assign({id},v[id],{symptoms:Array.isArray(v[id].symptoms)?v[id].symptoms:Object.values(v[id].symptoms||{})}))); }, err),
+    subscribe:(cb,err)=>rt.onValue(rt.ref(rdb,path), snap=>{ const v=snap.val()||{}; const arr=x=>Array.isArray(x)?x:Object.values(x||{}); cb(Object.keys(v).map(id=>Object.assign({id},v[id],{symptoms:arr(v[id].symptoms),care:arr(v[id].care)}))); }, err),
     set:(id,rec)=>{ const clean={}; for(const k in rec) if(rec[k]!==null && rec[k]!=="" && !(Array.isArray(rec[k])&&!rec[k].length)) clean[k]=rec[k]; return rt.set(rt.ref(rdb,path+"/"+id),clean); },
     remove:id=>rt.remove(rt.ref(rdb,path+"/"+id))
   };
@@ -422,11 +469,12 @@ $("#save").addEventListener("click", async ()=>{
     date, time: $("#time").value || nowHM(), author: state.author,
     mood: scaleVal("mood"), energy: scaleVal("energy"), anxiety: scaleVal("anxiety"), irritability: scaleVal("irritability"),
     sleep: sleepRaw===""?null:Math.max(0,Math.min(24,Number(sleepRaw))),
-    sleepQ: $("#sleepQ").value||null, appetite: $("#appetite").value||null, meds: $("#meds").value||null,
+    sleepQ: $("#sleepQ").value||null, appetite: $("#appetite").value||null,
+    care: [...state.care], careNote: $("#careNote").value.trim(),
     symptoms: [...state.sym], events: $("#events").value.trim(), note: $("#note").value.trim(),
     by: uid||null
   };
-  const empty = rec.mood==null && rec.energy==null && rec.anxiety==null && rec.irritability==null && rec.sleep==null && !rec.symptoms.length && !rec.events && !rec.note && !rec.sleepQ && !rec.appetite && !rec.meds;
+  const empty = rec.mood==null && rec.energy==null && rec.anxiety==null && rec.irritability==null && rec.sleep==null && !rec.symptoms.length && !rec.events && !rec.note && !rec.sleepQ && !rec.appetite && !rec.care.length && !rec.careNote;
   if(empty){ toast("기분 점수나 메모 중 하나는 적어주세요"); return; }
   saving=true; $("#save").disabled=true;
   try{
@@ -458,6 +506,7 @@ function groupByDate(list){
   const m=new Map(); list.forEach(e=>{ if(!m.has(e.date)) m.set(e.date,[]); m.get(e.date).push(e); });
   return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
 }
+const missed = e => (e.care||[]).includes(MISSED) || e.meds==="안 먹음" || e.meds==="일부 빠뜨림";
 function dayFlags(list){
   const f=[]; const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
   if(list.some(e=>(e.symptoms||[]).includes(CRISIS))) f.push("극단적 생각 기록");
@@ -465,7 +514,7 @@ function dayFlags(list){
   if(list.some(e=>e.mood!=null && e.mood>=9) && list.some(e=>(e.symptoms||[]).some(s=>["들뜸·과활동","충동적 행동","말이 많아짐"].includes(s)))) f.push("들뜸 징후");
   const sl = avg(list.map(e=>e.sleep)); if(sl!=null && sl<4.5) f.push("수면 4.5시간 미만");
   if(list.some(e=>e.anxiety!=null && e.anxiety>=8)) f.push("불안 높음");
-  if(list.some(e=>e.meds==="안 먹음"||e.meds==="일부 빠뜨림")) f.push("약 빠뜨림");
+  if(list.some(missed)) f.push("약 빠뜨림");
   const mm=avg(me.map(e=>e.mood)), hm=avg(hb.map(e=>e.mood));
   if(mm!=null && hm!=null && Math.abs(mm-hm)>=3) f.push("본인·남편 평가 차이 큼");
   return f;
@@ -486,7 +535,9 @@ function renderEntry(e){
   if(e.anxiety!=null) parts.push(`불안 ${e.anxiety}`); if(e.irritability!=null) parts.push(`예민 ${e.irritability}`);
   if(e.sleep!=null) parts.push(`수면 ${e.sleep}h${e.sleepQ?"("+e.sleepQ+")":""}`); else if(e.sleepQ) parts.push(`수면 ${e.sleepQ}`);
   if(e.appetite) parts.push(`식욕 ${e.appetite}`); if(e.meds) parts.push(`약 ${e.meds}`);
+  const careTags = (e.care||[]);
   if(parts.length) box.append(el("div",{style:"margin-top:4px",text:parts.join(" · ")}));
+  if(careTags.length || e.careNote){ const c=el("div"); careTags.forEach(s=>c.append(el("span",{class:"tag",style:"background:var(--accent-soft)",text:"💊 "+s}))); if(e.careNote) c.append(el("span",{class:"muted",style:"margin-left:4px",text:e.careNote})); box.append(c); }
   if((e.symptoms||[]).length){ const c=el("div"); e.symptoms.forEach(s=>c.append(el("span",{class:"tag",text:s}))); box.append(c); }
   if(e.events) box.append(el("div",{class:"note"}, el("b",{text:"상황: "}), e.events));
   if(e.note) box.append(el("div",{class:"note",text:e.note}));
@@ -537,14 +588,14 @@ function renderReport(){
   const recordedDays=byDate.size;
   $("#repRange").textContent = days.length ? `${prettyDate(days[0])} ~ ${prettyDate(days[days.length-1])} · ${days.length}일 중 ${recordedDays}일 기록` : "";
   const lowDays=[...byDate.values()].filter(l=>{const m=avg(l.map(e=>e.mood)); return m!=null&&m<=3;}).length;
-  const missed=[...byDate.values()].filter(l=>l.some(e=>e.meds==="안 먹음"||e.meds==="일부 빠뜨림")).length;
+  const missedDays=[...byDate.values()].filter(l=>l.some(missed)).length;
   const k = [
     ["본인 평균 기분", f1(avg(me.map(e=>e.mood))), "/10"],
     ["남편 관찰 평균 기분", f1(avg(hb.map(e=>e.mood))), "/10"],
     ["평균 수면", f1(avg(list.map(e=>e.sleep))), "시간"],
     ["평균 불안", f1(avg(list.map(e=>e.anxiety))), "/10"],
     ["기분 3 이하인 날", String(lowDays), "일"],
-    ["약 빠뜨린 날", String(missed), "일"],
+    ["약 빠뜨린 날", String(missedDays), "일"],
   ];
   const kb=$("#kpis"); kb.textContent="";
   k.forEach(([l,v,u])=>kb.append(el("div",{class:"kpi"}, el("div",{class:"v"}, v, el("small",{class:"muted",text:v==="–"?"":" "+u})), el("div",{class:"l",text:l}))));
@@ -555,6 +606,16 @@ function renderReport(){
   const tb=el("table"); tb.append(el("tr",null, el("th",{text:"날짜"}), el("th",{text:"본인 기분"}), el("th",{text:"남편 관찰"}), el("th",{text:"수면"})));
   series.filter(s=>s.me!=null||s.hb!=null||s.sl!=null).forEach(s=>tb.append(el("tr",null, el("td",{text:prettyDate(s.d)}), el("td",{text:f1(s.me)}), el("td",{text:f1(s.hb)}), el("td",{text:s.sl==null?"–":f1(s.sl)+"h"}))));
   $("#chartTable").textContent=""; $("#chartTable").append(tb);
+
+  // care summary
+  const careRows = CARE.map(c=>{ const es=list.filter(e=>(e.care||[]).includes(c)); return {c, days:new Set(es.map(e=>e.date)).size, times:es.length}; }).filter(x=>x.times);
+  const careNotes = list.filter(e=>e.careNote).sort((a,b)=>(a.date+entryTime(a)).localeCompare(b.date+entryTime(b)));
+  const cs=$("#careSum"); cs.textContent="";
+  if(!careRows.length && !careNotes.length) cs.append(el("div",{class:"muted",text:"이 기간에 약·치료 기록이 없어요."}));
+  else {
+    const t=el("table"); careRows.forEach(x=>t.append(el("tr",null, el("td",{text:x.c}), el("td",{style:"text-align:right",text: x.c.startsWith("아침")||x.c.startsWith("저녁")||x.c===MISSED ? `${x.days}일` : `${x.times}회 (${x.days}일)`})))); cs.append(t);
+    careNotes.slice(-8).forEach(e=>cs.append(el("div",{class:"muted",style:"margin-top:4px",text:`${prettyDate(e.date)} ${entryTime(e)} · ${e.careNote}`})));
+  }
 
   // time-of-day pattern
   const tp=$("#todPattern"); tp.textContent="";
@@ -589,7 +650,7 @@ function renderReport(){
     fd.append(c);
   });
 
-  lastReport = {list, byDate, days, k, symSorted, flagged, todRows};
+  lastReport = {list, byDate, days, k, symSorted, flagged, todRows, careRows, careNotes};
 }
 
 function drawChart(series){
@@ -630,11 +691,14 @@ function drawChart(series){
 
 function reportText(){
   if(!lastReport) renderReport();
-  const {byDate,days,k,symSorted,flagged,todRows}=lastReport;
+  const {byDate,days,k,symSorted,flagged,todRows,careRows,careNotes}=lastReport;
   const lines=[];
   lines.push(`[기분·컨디션 기록 요약] ${days.length?prettyDate(days[0])+" ~ "+prettyDate(days[days.length-1]):""}`);
   lines.push(`기록한 날: ${byDate.size}일 / ${days.length}일`);
   k.forEach(([l,v,u])=>lines.push(`- ${l}: ${v}${v==="–"?"":u}`));
+  lines.push(""); lines.push("[약·치료]");
+  lines.push(careRows.length? careRows.map(x=>`${x.c} ${x.times}회(${x.days}일)`).join(", ") : "기록 없음");
+  careNotes.forEach(e=>lines.push(`  ${prettyDate(e.date)} ${entryTime(e)}: ${e.careNote}`));
   lines.push(""); lines.push("[시간대별 패턴]");
   lines.push(todRows.length? todRows.map(r=>`${r.name}: 기록 ${r.n}개, 평균 기분 ${f1(r.mood)}, 평균 불안 ${f1(r.anx)}${r.top?", 주요 증상 "+r.top:""}`).join("\n") : "없음");
   lines.push(""); lines.push("[자주 나타난 증상]");
@@ -645,7 +709,7 @@ function reportText(){
   lines.push(""); lines.push("[날짜별 기록]");
   [...byDate.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([d,l])=>{
     lines.push(prettyDate(d));
-    l.slice().sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds);
+    l.slice().sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds); if((e.care||[]).length)p.push(e.care.join("·")); if(e.careNote)p.push(e.careNote);
       lines.push(`  - ${entryTime(e)} ${tod(entryTime(e))} ${e.author==="husband"?"남편 관찰":"본인"}: ${p.join(", ")}${(e.symptoms||[]).length?" | 증상: "+e.symptoms.join(", "):""}${e.events?" | 있었던 일: "+e.events:""}${e.note?" | 메모: "+e.note:""}`); });
   });
     return lines.join("\n");

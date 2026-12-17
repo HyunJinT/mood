@@ -1,0 +1,666 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>우리의 마음 기록</title>
+<meta name="robots" content="noindex,nofollow">
+<style>
+:root{color-scheme:light dark;
+  --bg:light-dark(#f6f4ef,#141413); --card:light-dark(#ffffff,#1e1e1c); --ink:light-dark(#1d1d1b,#efefef); --ink2:light-dark(#66645f,#a3a19b); --line:light-dark(#e6e2d9,#33322f);
+  --accent:light-dark(#3a6b5c,#7cc0a9); --on-accent:light-dark(#ffffff,#10201b); --accent-soft:light-dark(#e3eee9,#22332d); --warn:light-dark(#b4471f,#f08a5d); --warn-soft:light-dark(#fbeee6,#3a251c);
+  --surface-1:light-dark(#ffffff,#1e1e1c); --series-1:light-dark(#257de0,#338ced); --series-2:light-dark(#f47230,#e76624); --grid:light-dark(#ece9e2,#2c2b29); --chip:light-dark(#f1eee7,#2a2927);
+}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+*{box-sizing:border-box}
+html,body{margin:0;background:var(--bg);color:var(--ink);font-family:-apple-system,BlinkMacSystemFont,"Apple SD Gothic Neo","Noto Sans KR","Malgun Gothic",sans-serif;font-size:16px;line-height:1.5}
+.wrap{max-width:720px;margin:0 auto;padding:16px 16px 96px}
+header h1{font-size:22px;margin:4px 0 2px;letter-spacing:-.3px}
+header p{margin:0;color:var(--ink2);font-size:14px}
+.status{font-size:12px;color:var(--ink2);margin-top:6px}
+.status.err{color:var(--warn)}
+nav.tabs{position:sticky;top:0;z-index:5;background:var(--bg);display:flex;gap:6px;padding:12px 0 10px;margin-bottom:4px}
+nav.tabs button{flex:1;border:1px solid var(--line);background:var(--card);color:var(--ink);padding:10px 6px;border-radius:12px;font-size:15px;font-weight:600}
+nav.tabs button[aria-selected="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent)}
+.card{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:16px;margin-bottom:12px}
+.card h2{font-size:17px;margin:0 0 10px}
+label.f{display:block;font-weight:600;font-size:14px;margin:14px 0 6px}
+label.f small{font-weight:400;color:var(--ink2)}
+.seg{display:flex;gap:6px;flex-wrap:wrap}
+.seg button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 14px;border-radius:999px;font-size:15px}
+.seg button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:600}
+.scale{display:grid;grid-template-columns:repeat(11,1fr);gap:4px}
+.scale.s10{grid-template-columns:repeat(10,1fr)}
+.scale button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:9px 0;border-radius:8px;font-size:14px;font-variant-numeric:tabular-nums}
+.scale button[aria-pressed="true"]{background:var(--accent);border-color:var(--accent);color:var(--on-accent);font-weight:700}
+.scale-ends{display:flex;justify-content:space-between;font-size:12px;color:var(--ink2);margin-top:3px}
+input[type=date],input[type=time],input[type=number],textarea,select{width:100%;border:1px solid var(--line);background:var(--card);color:var(--ink);border-radius:10px;padding:10px 12px;font-size:16px;font-family:inherit}
+textarea{min-height:84px;resize:vertical}
+.row{display:flex;gap:10px}.row>*{flex:1}
+.chips{display:flex;flex-wrap:wrap;gap:6px}
+.chips button{border:1px solid var(--line);background:var(--card);color:var(--ink);padding:7px 12px;border-radius:999px;font-size:14px}
+.chips button[aria-pressed="true"]{background:var(--accent-soft);border-color:var(--accent);color:var(--ink);font-weight:600}
+.chips button.danger[aria-pressed="true"]{background:var(--warn-soft);border-color:var(--warn)}
+.btn{display:inline-block;border:0;background:var(--accent);color:var(--on-accent);font-weight:700;font-size:16px;padding:13px 18px;border-radius:12px;width:100%}
+.btn.ghost{background:transparent;color:var(--accent);border:1px solid var(--accent);width:auto;font-size:14px;padding:8px 12px}
+.btn:disabled{opacity:.5}
+.notice{background:var(--warn-soft);border:1px solid var(--warn);border-radius:12px;padding:12px 14px;font-size:14px;margin:12px 0}
+.muted{color:var(--ink2);font-size:13px}
+.day{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
+.day-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
+.day-h b{font-size:16px}
+.flag{display:inline-block;font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0}
+.stats{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;font-size:14px}
+.stats span b{font-variant-numeric:tabular-nums}
+.who{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600}
+.dot{width:9px;height:9px;border-radius:50%;display:inline-block}
+.d1{background:var(--series-1)}.d2{background:var(--series-2)}
+.entry{border-top:1px solid var(--line);padding-top:10px;margin-top:10px;font-size:14px}
+.entry .meta{display:flex;justify-content:space-between;gap:8px;align-items:center}
+.entry .acts button{border:0;background:none;color:var(--ink2);font-size:13px;padding:4px 6px;text-decoration:underline}
+.tag{display:inline-block;background:var(--chip);border-radius:6px;padding:2px 8px;font-size:12.5px;margin:3px 4px 0 0}
+.note{white-space:pre-wrap;margin-top:6px}
+.kpis{display:grid;grid-template-columns:repeat(2,1fr);gap:8px}
+.kpi{background:var(--bg);border-radius:12px;padding:10px 12px}
+.kpi .v{font-size:22px;font-weight:700;font-variant-numeric:tabular-nums}
+.kpi .l{font-size:12.5px;color:var(--ink2)}
+.legend{display:flex;gap:14px;font-size:13px;margin:4px 0 6px}
+.chartbox{position:relative}
+.chartbox svg{width:100%;height:auto;display:block;touch-action:pan-y}
+.tip{position:absolute;pointer-events:none;background:var(--card);border:1px solid var(--line);border-radius:8px;padding:6px 9px;font-size:12.5px;box-shadow:0 4px 14px rgba(0,0,0,.12);white-space:nowrap;display:none}
+table{width:100%;border-collapse:collapse;font-size:13px}
+th,td{text-align:left;padding:5px 4px;border-bottom:1px solid var(--line);font-variant-numeric:tabular-nums}
+.ai{white-space:pre-wrap;font-size:14.5px;background:var(--bg);border-radius:12px;padding:12px;margin-top:10px}
+.hidden{display:none!important}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
+.toast.on{opacity:1}
+@media print{
+  nav.tabs,#tab-write,#tab-days,.noprint,header .status{display:none!important}
+  #tab-doctor{display:block!important}
+  body{background:#fff;color:#000}
+  .card{border:1px solid #ccc;break-inside:avoid}
+}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <h1>우리의 마음 기록</h1>
+    <p>나와 남편이 함께 적는 하루 컨디션·기분 일지</p>
+    <div class="status" id="status">불러오는 중…</div>
+    <div class="muted hidden" id="who" style="margin-top:2px"><span id="whoEmail"></span> · <button type="button" id="logout" style="border:0;background:none;color:var(--accent);text-decoration:underline;padding:0;font-size:13px">로그아웃</button></div>
+  </header>
+
+  <section id="loginBox" class="card hidden" style="margin-top:16px">
+    <h2>로그인</h2>
+    <p class="muted" style="margin-top:0">등록된 구글 계정으로만 볼 수 있어요.</p>
+    <button class="btn" id="loginBtn" type="button">Google로 로그인</button>
+    <p class="muted" id="loginMsg" style="margin-bottom:0"></p>
+  </section>
+
+  <div id="app" class="hidden">
+
+  <nav class="tabs" role="tablist">
+    <button role="tab" aria-selected="true" data-tab="write">기록하기</button>
+    <button role="tab" aria-selected="false" data-tab="days">날짜별 정리</button>
+    <button role="tab" aria-selected="false" data-tab="doctor">진료용 요약</button>
+  </nav>
+
+  <!-- 기록하기 -->
+  <section id="tab-write">
+    <div class="card">
+      <h2 id="formTitle">오늘의 기록</h2>
+      <label class="f">작성자</label>
+      <div class="seg" id="author">
+        <button type="button" data-v="me">나 (본인)</button>
+        <button type="button" data-v="husband">남편 (곁에서 본 모습)</button>
+      </div>
+      <div class="muted" id="authorHint" style="margin-top:6px">이 기기에서 선택한 작성자를 기억해요.</div>
+
+      <div class="row">
+        <div><label class="f">날짜</label><input type="date" id="date"></div>
+        <div><label class="f">시간</label><input type="time" id="time"></div>
+      </div>
+
+      <label class="f">기분 <small>1 매우 나쁨 · 10 매우 좋음</small></label>
+      <div class="scale s10" id="mood"></div>
+
+      <label class="f">에너지·의욕 <small>1 바닥 · 10 넘침</small></label>
+      <div class="scale s10" id="energy"></div>
+
+      <label class="f">불안·긴장 <small>0 없음 · 10 극심</small></label>
+      <div class="scale" id="anxiety"></div>
+
+      <label class="f">짜증·예민함 <small>0 없음 · 10 극심</small></label>
+      <div class="scale" id="irritability"></div>
+
+      <details id="daily" style="margin-top:14px;border:1px solid var(--line);border-radius:12px;padding:4px 12px 12px">
+      <summary style="font-weight:600;font-size:14px;padding:8px 0">하루 한 번 항목 (수면·식욕·약)</summary>
+      <div class="row">
+        <div>
+          <label class="f">수면 시간</label>
+          <input type="number" id="sleep" inputmode="decimal" min="0" max="24" step="0.5" placeholder="예: 6.5">
+        </div>
+        <div>
+          <label class="f">수면의 질</label>
+          <select id="sleepQ"><option value="">선택</option><option>좋음</option><option>보통</option><option>나쁨</option><option>거의 못 잠</option></select>
+        </div>
+      </div>
+
+      <div class="row">
+        <div>
+          <label class="f">식욕</label>
+          <select id="appetite"><option value="">선택</option><option>감소</option><option>보통</option><option>증가</option></select>
+        </div>
+        <div>
+          <label class="f">약 복용</label>
+          <select id="meds"><option value="">선택</option><option>복용함</option><option>일부 빠뜨림</option><option>안 먹음</option><option>해당 없음</option></select>
+        </div>
+      </div>
+      </details>
+
+      <label class="f">해당하는 증상·상태</label>
+      <div class="chips" id="symptoms"></div>
+
+      <div id="crisis" class="notice hidden">
+        많이 힘드셨겠어요. 이 기록은 다음 진료 때 꼭 의사선생님께 보여주세요. 지금 위험하다고 느껴지면 혼자 견디지 말고
+        <b>자살예방상담전화 109</b>(24시간) 또는 <b>119</b>에 바로 연락하세요.
+      </div>
+
+      <label class="f">지금 상황·있었던 일 <small>(선택)</small></label>
+      <textarea id="events" placeholder="예: 회사에서 발표 후, 가족과 다툼, 생리 시작, 약 먹고 1시간 뒤 등"></textarea>
+
+      <label class="f">메모 <small>(선택)</small></label>
+      <textarea id="note" placeholder="오늘 느낀 점, 남편이 본 모습, 의사에게 묻고 싶은 것 등"></textarea>
+
+      <div style="margin-top:16px;display:flex;gap:8px">
+        <button class="btn" id="save" type="button">저장하기</button>
+      </div>
+      <div style="margin-top:8px;text-align:center">
+        <button class="btn ghost hidden" id="cancelEdit" type="button">수정 취소</button>
+      </div>
+    </div>
+    <p class="muted">하루에 여러 번, 생각날 때마다 짧게 적어도 돼요. 기분 점수나 메모 하나만 있어도 저장돼요. 저장하면 자동으로 서버에 보관되고, 남편과 나 모두 어느 기기에서나 같은 기록을 볼 수 있어요.</p>
+  </section>
+
+  <!-- 날짜별 정리 -->
+  <section id="tab-days" class="hidden">
+    <div id="dayList"></div>
+  </section>
+
+  <!-- 진료용 요약 -->
+  <section id="tab-doctor" class="hidden">
+    <div class="card noprint">
+      <label class="f" style="margin-top:0">기간</label>
+      <div class="seg" id="range">
+        <button type="button" data-v="7">최근 7일</button>
+        <button type="button" data-v="14">2주</button>
+        <button type="button" data-v="30">한 달</button>
+        <button type="button" data-v="90">3개월</button>
+        <button type="button" data-v="all">전체</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2 id="repTitle">진료용 요약</h2>
+      <div class="muted" id="repRange"></div>
+      <div class="kpis" id="kpis" style="margin-top:10px"></div>
+    </div>
+
+    <div class="card">
+      <h2>기분 변화</h2>
+      <div class="legend"><span class="who"><span class="dot d1"></span>본인 기록</span><span class="who"><span class="dot d2"></span>남편 관찰</span></div>
+      <div class="chartbox" id="chartbox"><div class="tip" id="tip"></div></div>
+      <details class="noprint" style="margin-top:8px"><summary class="muted">표로 보기</summary><div id="chartTable"></div></details>
+    </div>
+
+    <div class="card">
+      <h2>시간대별 패턴</h2>
+      <div id="todPattern"></div>
+    </div>
+
+    <div class="card">
+      <h2>자주 나타난 증상</h2>
+      <div id="symFreq"></div>
+    </div>
+
+    <div class="card">
+      <h2>주의가 필요했던 날</h2>
+      <div id="flagDays"></div>
+    </div>
+
+    <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap">
+      <button class="btn ghost" id="copyBtn" type="button">요약 텍스트 복사</button>
+      <button class="btn ghost" id="printBtn" type="button">인쇄 / PDF로 저장</button>
+    </div>
+    <textarea id="copyArea" class="hidden" readonly style="margin-top:10px;min-height:200px"></textarea>
+  </section>
+  </div>
+</div>
+<div class="toast" id="toast"></div>
+<div id="dlg" class="hidden" style="position:fixed;inset:0;background:rgba(0,0,0,.45);z-index:30;display:flex;align-items:center;justify-content:center;padding:20px">
+  <div class="card" style="max-width:340px;width:100%;margin:0">
+    <div style="font-weight:700;margin-bottom:6px">이 기록을 삭제할까요?</div>
+    <div class="muted" style="margin-bottom:14px">삭제하면 되돌릴 수 없어요.</div>
+    <div style="display:flex;gap:8px;justify-content:flex-end">
+      <button class="btn ghost" id="dlgNo" type="button">취소</button>
+      <button class="btn" id="dlgYes" type="button" style="width:auto;background:var(--warn)">삭제</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Firebase 설정 (공개돼도 괜찮은 값이에요. 누가 읽고 쓸 수 있는지는 Firebase 규칙에서 막아요) */
+window.APP_CONFIG = {
+  firebase: {
+    apiKey:"AIzaSyD-pySAwEfbd9SHMnuPKd-SWjDtVD1QY_Y",
+    authDomain:"eunhaeng.firebaseapp.com",
+    databaseURL:"https://eunhaeng-default-rtdb.asia-southeast1.firebasedatabase.app",
+    projectId:"eunhaeng",
+    appId:"1:608700074461:web:a95873e3e92f487dfd8e34"
+  },
+  dataPath: "moodDiary/entries"
+};
+</script>
+<script>
+(function(){
+"use strict";
+const SYMPTOMS = ["우울감","무기력","눈물이 남","불면","과다수면","집중력 저하","공황·두근거림","과민·분노","들뜸·과활동","충동적 행동","말이 많아짐","사람 피하기","두통·신체통증","식사 거름","폭식","음주"];
+const CRISIS = "죽고 싶은 생각·자해 충동";
+const AUTH = {me:"본인", husband:"남편"};
+
+const $ = s => document.querySelector(s);
+const el = (tag, attrs, ...kids) => { const n=document.createElement(tag); if(attrs) for(const k in attrs){ if(k==="class") n.className=attrs[k]; else if(k==="text") n.textContent=attrs[k]; else n.setAttribute(k,attrs[k]); } for(const c of kids){ if(c==null) continue; n.append(c.nodeType?c:document.createTextNode(String(c))); } return n; };
+const toast = msg => { const t=$("#toast"); t.textContent=msg; t.classList.add("on"); clearTimeout(toast._t); toast._t=setTimeout(()=>t.classList.remove("on"),2200); };
+const pad = n => String(n).padStart(2,"0");
+const ymd = d => d.getFullYear()+"-"+pad(d.getMonth()+1)+"-"+pad(d.getDate());
+const today = () => ymd(new Date());
+const nowHM = () => { const d=new Date(); return pad(d.getHours())+":"+pad(d.getMinutes()); };
+const TODS = [["새벽",0,6],["오전",6,12],["오후",12,18],["저녁",18,22],["밤",22,24]];
+const entryTime = e => e.time || (e.createdAt? (()=>{const d=new Date(e.createdAt); return pad(d.getHours())+":"+pad(d.getMinutes());})() : "12:00");
+const tod = hm => { const h=Number(String(hm).split(":")[0]); const t=TODS.find(([,a,b])=>h>=a&&h<b); return t?t[0]:""; };
+const byTime = (a,b) => entryTime(a).localeCompare(entryTime(b));
+const WD = ["일","월","화","수","목","금","토"];
+const prettyDate = s => { const [y,m,d]=s.split("-").map(Number); const dt=new Date(y,m-1,d); return `${m}월 ${d}일 (${WD[dt.getDay()]})`; };
+const store = { get(k){ try{return localStorage.getItem(k);}catch(e){return null;} }, set(k,v){ try{localStorage.setItem(k,v);}catch(e){} } };
+
+/* ---------- form ---------- */
+const state = { author: store.get("author") || "", editId: null, sym: new Set() };
+function buildScale(id, from, to){
+  const box = $("#"+id);
+  for(let i=from;i<=to;i++){ const b=el("button",{type:"button","data-v":i,"aria-pressed":"false",text:i}); box.append(b); }
+  box.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return;
+    const on = b.getAttribute("aria-pressed")==="true";
+    box.querySelectorAll("button").forEach(x=>x.setAttribute("aria-pressed","false"));
+    if(!on) b.setAttribute("aria-pressed","true"); });
+}
+function scaleVal(id){ const b=$("#"+id+" button[aria-pressed=true]"); return b?Number(b.dataset.v):null; }
+function setScale(id,v){ $("#"+id).querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(v!=null && Number(b.dataset.v)===v))); }
+buildScale("mood",1,10); buildScale("energy",1,10); buildScale("anxiety",0,10); buildScale("irritability",0,10);
+
+const symBox = $("#symptoms");
+[...SYMPTOMS, CRISIS].forEach(s=>{ const b=el("button",{type:"button","aria-pressed":"false",text:s}); if(s===CRISIS) b.className="danger"; b.dataset.v=s; symBox.append(b); });
+symBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const v=b.dataset.v;
+  if(state.sym.has(v)) state.sym.delete(v); else state.sym.add(v);
+  b.setAttribute("aria-pressed", String(state.sym.has(v)));
+  $("#crisis").classList.toggle("hidden", !state.sym.has(CRISIS)); });
+
+function renderAuthor(){ $("#author").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.v===state.author)));
+  $("#note").placeholder = state.author==="husband" ? "곁에서 본 아내의 모습, 대화 내용, 걱정되는 점 등" : "오늘 느낀 점, 의사에게 묻고 싶은 것 등"; }
+$("#author").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; state.author=b.dataset.v; store.set("author",state.author); renderAuthor(); });
+renderAuthor();
+$("#date").value = today(); $("#time").value = nowHM();
+
+function resetForm(){
+  state.editId=null; state.sym.clear();
+  ["mood","energy","anxiety","irritability"].forEach(id=>setScale(id,null));
+  ["sleep","events","note"].forEach(id=>$("#"+id).value="");
+  ["sleepQ","appetite","meds"].forEach(id=>$("#"+id).value="");
+  symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
+  $("#crisis").classList.add("hidden");
+  $("#date").value=today(); $("#time").value=nowHM(); $("#formTitle").textContent="오늘의 기록"; $("#save").textContent="저장하기"; $("#cancelEdit").classList.add("hidden");
+}
+function loadIntoForm(e){
+  state.editId=e.id; state.author=e.author; renderAuthor();
+  $("#date").value=e.date; $("#time").value=entryTime(e); setScale("mood",e.mood); setScale("energy",e.energy); setScale("anxiety",e.anxiety); setScale("irritability",e.irritability);
+  $("#sleep").value = e.sleep ?? ""; $("#sleepQ").value=e.sleepQ||""; $("#appetite").value=e.appetite||""; $("#meds").value=e.meds||"";
+  $("#events").value=e.events||""; $("#note").value=e.note||"";
+  state.sym = new Set(e.symptoms||[]);
+  symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(state.sym.has(b.dataset.v))));
+  $("#crisis").classList.toggle("hidden", !state.sym.has(CRISIS));
+  $("#daily").open = !!(e.sleep!=null||e.sleepQ||e.appetite||e.meds);
+  $("#formTitle").textContent = prettyDate(e.date)+" "+entryTime(e)+" 기록 수정"; $("#save").textContent="수정 저장"; $("#cancelEdit").classList.remove("hidden");
+  showTab("write"); window.scrollTo({top:0,behavior:"smooth"});
+}
+$("#cancelEdit").addEventListener("click", resetForm);
+
+/* ---------- tabs ---------- */
+function showTab(t){
+  document.querySelectorAll("nav.tabs button").forEach(b=>b.setAttribute("aria-selected", String(b.dataset.tab===t)));
+  ["write","days","doctor"].forEach(x=>$("#tab-"+x).classList.toggle("hidden", x!==t));
+  if(t==="doctor") renderReport();
+}
+document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b) showTab(b.dataset.tab); });
+
+/* ---------- data ---------- */
+let db=null, uid=null, entries=[], loaded=false, unsub=null, fb=null;
+const status = (msg, err) => { const s=$("#status"); s.textContent=msg; s.classList.toggle("err", !!err); };
+const CFG = window.APP_CONFIG || {};
+const FBV = "11.0.2";
+
+function showLogin(msg){ $("#app").classList.add("hidden"); $("#who").classList.add("hidden"); $("#loginBox").classList.remove("hidden"); $("#loginMsg").textContent=msg||""; status(""); }
+function subscribe(){
+  const loadTimer = setTimeout(()=>{ if(!loaded) status("서버 연결이 늦어지고 있어요. 인터넷 연결을 확인해 주세요.", true); }, 10000);
+  if(unsub) unsub();
+  unsub = db.subscribe(list=>{
+    clearTimeout(loadTimer); loaded=true;
+    entries = list;
+    entries.sort((a,b)=> (b.date||"").localeCompare(a.date||"") || entryTime(b).localeCompare(entryTime(a)));
+    status(`자동 저장됨 · 기록 ${entries.length}개`);
+    renderDays();
+    if(!$("#tab-doctor").classList.contains("hidden")) renderReport();
+  }, err=>{ clearTimeout(loadTimer);
+    if(err && /permission/i.test((err.code||"")+(err.message||""))){ showLogin("이 계정은 등록되지 않았어요. 등록된 구글 계정으로 다시 로그인해 주세요."); db.signOut(); }
+    else status("기록을 불러오지 못했어요: "+(err&&err.message||"알 수 없는 오류"), true); });
+}
+function onUser(u){
+  if(!u){ if(unsub){unsub();unsub=null;} entries=[]; showLogin(); return; }
+  uid=u.uid;
+  $("#loginBox").classList.add("hidden"); $("#app").classList.remove("hidden");
+  $("#whoEmail").textContent=u.email; $("#who").classList.remove("hidden");
+  status("불러오는 중…");
+  subscribe();
+}
+
+async function firebaseBackend(){
+  const [{initializeApp},{getAuth,GoogleAuthProvider,signInWithPopup,signInWithRedirect,onAuthStateChanged,signOut},rt] = await Promise.all([
+    import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-app.js`),
+    import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-auth.js`),
+    import(`https://www.gstatic.com/firebasejs/${FBV}/firebase-database.js`)
+  ]);
+  const app=initializeApp(CFG.firebase, "moodDiary");
+  const auth=getAuth(app);
+  const rdb=rt.getDatabase(app);
+  const path=CFG.dataPath||"moodDiary/entries";
+  return {
+    onAuth:cb=>onAuthStateChanged(auth,cb),
+    signIn:async()=>{ const p=new GoogleAuthProvider(); p.setCustomParameters({prompt:"select_account"});
+      try{ await signInWithPopup(auth,p); }catch(e){ if(e&&(e.code==="auth/popup-blocked"||e.code==="auth/operation-not-supported-in-this-environment")) await signInWithRedirect(auth,p); else throw e; } },
+    signOut:()=>signOut(auth),
+    subscribe:(cb,err)=>rt.onValue(rt.ref(rdb,path), snap=>{ const v=snap.val()||{}; cb(Object.keys(v).map(id=>Object.assign({id},v[id],{symptoms:Array.isArray(v[id].symptoms)?v[id].symptoms:Object.values(v[id].symptoms||{})}))); }, err),
+    set:(id,rec)=>{ const clean={}; for(const k in rec) if(rec[k]!==null && rec[k]!=="" && !(Array.isArray(rec[k])&&!rec[k].length)) clean[k]=rec[k]; return rt.set(rt.ref(rdb,path+"/"+id),clean); },
+    remove:id=>rt.remove(rt.ref(rdb,path+"/"+id))
+  };
+}
+
+(async function init(){
+  if(/KAKAOTALK|NAVER|Instagram|FBAN|FBAV|Line\//i.test(navigator.userAgent)){
+    showLogin("카카오톡·네이버 등 앱 안의 브라우저에서는 구글 로그인이 막혀요. 오른쪽 위 메뉴에서 '다른 브라우저로 열기'를 눌러 크롬·삼성인터넷·사파리로 열어주세요.");
+  }
+  if(!window.__mockBackend && (!CFG.firebase || /여기에/.test(CFG.firebase.apiKey||""))){ showLogin("아직 설정이 안 됐어요. index.html 위쪽의 APP_CONFIG에 Firebase 값을 넣어주세요."); $("#loginBtn").disabled=true; return; }
+  try{ db = window.__mockBackend || await firebaseBackend(); }
+  catch(e){ showLogin("서버에 연결하지 못했어요. 새로고침해 주세요."); return; }
+  db.onAuth(onUser);
+})();
+$("#loginBtn").addEventListener("click", async ()=>{
+  if(!db) return;
+  $("#loginMsg").textContent="";
+  try{ await db.signIn(); }
+  catch(e){ $("#loginMsg").textContent = e&&e.code==="auth/unauthorized-domain" ? "Firebase의 승인된 도메인에 이 사이트 주소를 추가해 주세요." : (e&&e.code==="auth/popup-closed-by-user" ? "" : "로그인하지 못했어요. 다시 시도해 주세요."); }
+});
+$("#logout").addEventListener("click", ()=>{ store.set("author",""); state.author=""; renderAuthor(); db&&db.signOut(); });
+
+let saving=false;
+$("#save").addEventListener("click", async ()=>{
+  if(saving) return;
+  if(!state.author){ toast("작성자를 먼저 선택해 주세요"); $("#author").scrollIntoView({behavior:"smooth",block:"center"}); return; }
+  if(!db){ toast("저장소에 연결되지 않았어요"); return; }
+  const date = $("#date").value || today();
+  const sleepRaw = $("#sleep").value.trim();
+  const rec = {
+    date, time: $("#time").value || nowHM(), author: state.author,
+    mood: scaleVal("mood"), energy: scaleVal("energy"), anxiety: scaleVal("anxiety"), irritability: scaleVal("irritability"),
+    sleep: sleepRaw===""?null:Math.max(0,Math.min(24,Number(sleepRaw))),
+    sleepQ: $("#sleepQ").value||null, appetite: $("#appetite").value||null, meds: $("#meds").value||null,
+    symptoms: [...state.sym], events: $("#events").value.trim(), note: $("#note").value.trim(),
+    by: uid||null
+  };
+  const empty = rec.mood==null && rec.energy==null && rec.anxiety==null && rec.irritability==null && rec.sleep==null && !rec.symptoms.length && !rec.events && !rec.note && !rec.sleepQ && !rec.appetite && !rec.meds;
+  if(empty){ toast("기분 점수나 메모 중 하나는 적어주세요"); return; }
+  saving=true; $("#save").disabled=true;
+  try{
+    const id = state.editId || (Date.now().toString(36)+Math.random().toString(36).slice(2,7));
+    const prev = state.editId ? entries.find(x=>x.id===state.editId) : null;
+    rec.createdAt = prev && prev.createdAt ? prev.createdAt : Date.now();
+    rec.updatedAt = Date.now();
+    await db.set(id, rec);
+    toast(state.editId ? "수정했어요" : "저장했어요");
+    const hadCrisis = rec.symptoms.includes(CRISIS);
+    resetForm();
+    if(hadCrisis) $("#crisis").classList.remove("hidden");
+  }catch(e){ toast("저장하지 못했어요. 권한이나 연결을 확인해 주세요"); }
+  finally{ saving=false; $("#save").disabled=false; }
+});
+
+async function removeEntry(id){
+  const ok = await new Promise(res=>{ const d=$("#dlg"); d.classList.remove("hidden");
+    const done=v=>{ d.classList.add("hidden"); $("#dlgYes").onclick=$("#dlgNo").onclick=null; res(v); };
+    $("#dlgYes").onclick=()=>done(true); $("#dlgNo").onclick=()=>done(false); });
+  if(!ok) return;
+  try{ await db.remove(id); toast("삭제했어요"); }catch(e){ toast("삭제하지 못했어요"); }
+}
+
+/* ---------- grouping ---------- */
+const avg = a => { const v=a.filter(x=>x!=null&&!isNaN(x)); return v.length? v.reduce((s,x)=>s+x,0)/v.length : null; };
+const f1 = v => v==null? "–" : (Math.round(v*10)/10).toString();
+function groupByDate(list){
+  const m=new Map(); list.forEach(e=>{ if(!m.has(e.date)) m.set(e.date,[]); m.get(e.date).push(e); });
+  return [...m.entries()].sort((a,b)=>b[0].localeCompare(a[0]));
+}
+function dayFlags(list){
+  const f=[]; const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
+  if(list.some(e=>(e.symptoms||[]).includes(CRISIS))) f.push("극단적 생각 기록");
+  const m = avg(list.map(e=>e.mood)); if(m!=null && m<=3) f.push("기분 매우 낮음");
+  if(list.some(e=>e.mood!=null && e.mood>=9) && list.some(e=>(e.symptoms||[]).some(s=>["들뜸·과활동","충동적 행동","말이 많아짐"].includes(s)))) f.push("들뜸 징후");
+  const sl = avg(list.map(e=>e.sleep)); if(sl!=null && sl<4.5) f.push("수면 4.5시간 미만");
+  if(list.some(e=>e.anxiety!=null && e.anxiety>=8)) f.push("불안 높음");
+  if(list.some(e=>e.meds==="안 먹음"||e.meds==="일부 빠뜨림")) f.push("약 빠뜨림");
+  const mm=avg(me.map(e=>e.mood)), hm=avg(hb.map(e=>e.mood));
+  if(mm!=null && hm!=null && Math.abs(mm-hm)>=3) f.push("본인·남편 평가 차이 큼");
+  return f;
+}
+
+/* ---------- 날짜별 정리 ---------- */
+function renderEntry(e){
+  const box = el("div",{class:"entry"});
+  const hm = entryTime(e);
+  const who = el("span",{class:"who"}, el("b",{text:`${tod(hm)} ${hm}`,style:"min-width:82px"}), el("span",{class:"dot "+(e.author==="me"?"d1":"d2")}), e.author==="husband"?"남편 관찰":"본인");
+  const acts = el("span",{class:"acts"});
+  const eb = el("button",{type:"button",text:"수정"}); eb.onclick=()=>loadIntoForm(e);
+  const db_ = el("button",{type:"button",text:"삭제"}); db_.onclick=()=>removeEntry(e.id);
+  acts.append(eb,db_);
+  box.append(el("div",{class:"meta"}, who, acts));
+  const parts=[];
+  if(e.mood!=null) parts.push(`기분 ${e.mood}`); if(e.energy!=null) parts.push(`에너지 ${e.energy}`);
+  if(e.anxiety!=null) parts.push(`불안 ${e.anxiety}`); if(e.irritability!=null) parts.push(`예민 ${e.irritability}`);
+  if(e.sleep!=null) parts.push(`수면 ${e.sleep}h${e.sleepQ?"("+e.sleepQ+")":""}`); else if(e.sleepQ) parts.push(`수면 ${e.sleepQ}`);
+  if(e.appetite) parts.push(`식욕 ${e.appetite}`); if(e.meds) parts.push(`약 ${e.meds}`);
+  if(parts.length) box.append(el("div",{style:"margin-top:4px",text:parts.join(" · ")}));
+  if((e.symptoms||[]).length){ const c=el("div"); e.symptoms.forEach(s=>c.append(el("span",{class:"tag",text:s}))); box.append(c); }
+  if(e.events) box.append(el("div",{class:"note"}, el("b",{text:"상황: "}), e.events));
+  if(e.note) box.append(el("div",{class:"note",text:e.note}));
+  return box;
+}
+function renderDays(){
+  const root=$("#dayList"); root.textContent="";
+  if(!entries.length){ root.append(el("div",{class:"card muted",text:"아직 기록이 없어요. ‘기록하기’에서 첫 기록을 남겨보세요."})); return; }
+  for(const [date,list] of groupByDate(entries)){
+    const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
+    const card=el("div",{class:"day"});
+    card.append(el("div",{class:"day-h"}, el("b",{text:prettyDate(date)}), el("span",{class:"muted",text:`기록 ${list.length}개`})));
+    const fl=dayFlags(list); if(fl.length){ const c=el("div"); fl.forEach(x=>c.append(el("span",{class:"flag",text:"⚠ "+x}))); card.append(c); }
+    const st=el("div",{class:"stats"});
+    st.append(el("span",null, el("span",{class:"dot d1"})," 본인 기분 ", el("b",{text:f1(avg(me.map(e=>e.mood)))})));
+    st.append(el("span",null, el("span",{class:"dot d2"})," 남편 관찰 ", el("b",{text:f1(avg(hb.map(e=>e.mood)))})));
+    const sl=avg(list.map(e=>e.sleep)); st.append(el("span",null,"수면 ", el("b",{text:sl==null?"–":f1(sl)+"h"})));
+    card.append(st);
+    list.slice().sort(byTime).forEach(e=>card.append(renderEntry(e)));
+    root.append(card);
+  }
+}
+
+/* ---------- 진료용 요약 ---------- */
+let range = store.get("range") || "14";
+function renderRangeBtns(){ $("#range").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.v===range))); }
+$("#range").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; range=b.dataset.v; store.set("range",range); renderRangeBtns(); renderReport(); });
+renderRangeBtns();
+
+function periodEntries(){
+  if(range==="all") return entries.slice();
+  const d=new Date(); d.setDate(d.getDate()-Number(range)+1); const from=ymd(d);
+  return entries.filter(e=>e.date>=from && e.date<=today());
+}
+function periodDays(list){
+  let start;
+  if(range==="all"){ start = list.length? list.map(e=>e.date).sort()[0] : today(); }
+  else { const d=new Date(); d.setDate(d.getDate()-Number(range)+1); start=ymd(d); }
+  const out=[]; const [y,m,dd]=start.split("-").map(Number); const cur=new Date(y,m-1,dd); const end=today();
+  while(ymd(cur)<=end){ out.push(ymd(cur)); cur.setDate(cur.getDate()+1); if(out.length>400) break; }
+  return out;
+}
+let lastReport = null;
+function renderReport(){
+  const list=periodEntries(); const days=periodDays(list);
+  const byDate=new Map(groupByDate(list));
+  const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
+  const recordedDays=byDate.size;
+  $("#repRange").textContent = days.length ? `${prettyDate(days[0])} ~ ${prettyDate(days[days.length-1])} · ${days.length}일 중 ${recordedDays}일 기록` : "";
+  const lowDays=[...byDate.values()].filter(l=>{const m=avg(l.map(e=>e.mood)); return m!=null&&m<=3;}).length;
+  const missed=[...byDate.values()].filter(l=>l.some(e=>e.meds==="안 먹음"||e.meds==="일부 빠뜨림")).length;
+  const k = [
+    ["본인 평균 기분", f1(avg(me.map(e=>e.mood))), "/10"],
+    ["남편 관찰 평균 기분", f1(avg(hb.map(e=>e.mood))), "/10"],
+    ["평균 수면", f1(avg(list.map(e=>e.sleep))), "시간"],
+    ["평균 불안", f1(avg(list.map(e=>e.anxiety))), "/10"],
+    ["기분 3 이하인 날", String(lowDays), "일"],
+    ["약 빠뜨린 날", String(missed), "일"],
+  ];
+  const kb=$("#kpis"); kb.textContent="";
+  k.forEach(([l,v,u])=>kb.append(el("div",{class:"kpi"}, el("div",{class:"v"}, v, el("small",{class:"muted",text:v==="–"?"":" "+u})), el("div",{class:"l",text:l}))));
+
+  // chart data
+  const series = days.map(d=>{ const l=byDate.get(d)||[]; return {d, me:avg(l.filter(e=>e.author==="me").map(e=>e.mood)), hb:avg(l.filter(e=>e.author==="husband").map(e=>e.mood)), sl:avg(l.map(e=>e.sleep))}; });
+  drawChart(series);
+  const tb=el("table"); tb.append(el("tr",null, el("th",{text:"날짜"}), el("th",{text:"본인 기분"}), el("th",{text:"남편 관찰"}), el("th",{text:"수면"})));
+  series.filter(s=>s.me!=null||s.hb!=null||s.sl!=null).forEach(s=>tb.append(el("tr",null, el("td",{text:prettyDate(s.d)}), el("td",{text:f1(s.me)}), el("td",{text:f1(s.hb)}), el("td",{text:s.sl==null?"–":f1(s.sl)+"h"}))));
+  $("#chartTable").textContent=""; $("#chartTable").append(tb);
+
+  // time-of-day pattern
+  const tp=$("#todPattern"); tp.textContent="";
+  const todRows = TODS.map(([name])=>{ const l=list.filter(e=>tod(entryTime(e))===name);
+    const sc=new Map(); l.forEach(e=>(e.symptoms||[]).forEach(x=>sc.set(x,(sc.get(x)||0)+1)));
+    const top=[...sc.entries()].sort((a,b)=>b[1]-a[1]).slice(0,3).map(([x,n])=>`${x}(${n})`).join(", ");
+    return {name,n:l.length,mood:avg(l.map(e=>e.mood)),anx:avg(l.map(e=>e.anxiety)),top}; }).filter(r=>r.n);
+  if(!todRows.length) tp.append(el("div",{class:"muted",text:"이 기간에 기록이 없어요."}));
+  else { const t=el("table"); t.append(el("tr",null, el("th",{text:"시간대"}), el("th",{text:"기록"}), el("th",{text:"기분"}), el("th",{text:"불안"}), el("th",{text:"주요 증상"})));
+    todRows.forEach(r=>t.append(el("tr",null, el("td",{text:r.name}), el("td",{text:r.n}), el("td",{text:f1(r.mood)}), el("td",{text:f1(r.anx)}), el("td",{text:r.top||"–"}))));
+    tp.append(t);
+    const withMood=todRows.filter(r=>r.mood!=null);
+    if(withMood.length>=2){ const lo=withMood.reduce((a,b)=>a.mood<=b.mood?a:b), hi=withMood.reduce((a,b)=>a.mood>=b.mood?a:b);
+      if(hi.mood-lo.mood>=1.5) tp.append(el("div",{class:"muted",style:"margin-top:8px",text:`${lo.name}에 기분이 가장 낮고(${f1(lo.mood)}), ${hi.name}에 가장 높았어요(${f1(hi.mood)}).`})); } }
+
+  // symptoms
+  const cnt=new Map(); for(const [d,l] of byDate){ const s=new Set(); l.forEach(e=>(e.symptoms||[]).forEach(x=>s.add(x))); s.forEach(x=>cnt.set(x,(cnt.get(x)||0)+1)); }
+  const sf=$("#symFreq"); sf.textContent="";
+  const symSorted=[...cnt.entries()].sort((a,b)=>b[1]-a[1]);
+  if(!symSorted.length) sf.append(el("div",{class:"muted",text:"기록된 증상이 없어요."}));
+  else { const t=el("table"); symSorted.forEach(([s,n])=>t.append(el("tr",null, el("td",{text:s}), el("td",{style:"text-align:right",text:`${n}일`})))); sf.append(t); }
+
+  // flags
+  const fd=$("#flagDays"); fd.textContent="";
+  const flagged=[...byDate.entries()].map(([d,l])=>({d,l,f:dayFlags(l)})).filter(x=>x.f.length);
+  if(!flagged.length) fd.append(el("div",{class:"muted",text:"이 기간에 특별히 표시된 날은 없어요."}));
+  flagged.forEach(({d,l,f})=>{
+    const c=el("div",{style:"padding:8px 0;border-bottom:1px solid var(--line)"});
+    c.append(el("b",{text:prettyDate(d)+" "}));
+    f.forEach(x=>c.append(el("span",{class:"flag",text:x})));
+    l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>c.append(el("div",{class:"muted",style:"margin-top:3px",text:`${entryTime(e)} ${e.author==="husband"?"남편 관찰":"본인"}: ${[e.events,e.note].filter(Boolean).join(" / ")}`})));
+    fd.append(c);
+  });
+
+  lastReport = {list, byDate, days, k, symSorted, flagged, todRows};
+}
+
+function drawChart(series){
+  const box=$("#chartbox"); box.querySelectorAll("svg").forEach(s=>s.remove());
+  const W=640,H=240,L=30,R=12,T=12,B=28; const n=series.length;
+  const NS="http://www.w3.org/2000/svg"; const s=document.createElementNS(NS,"svg");
+  s.setAttribute("viewBox",`0 0 ${W} ${H}`); s.setAttribute("role","img"); s.setAttribute("aria-label","기간별 기분 점수 추이");
+  const x=i=> n<=1? (L+W-R)/2 : L + i*(W-L-R)/(n-1);
+  const y=v=> T + (10-v)*(H-T-B)/9;
+  const mk=(tag,at)=>{const e=document.createElementNS(NS,tag); for(const k in at) e.setAttribute(k,at[k]); return e;};
+  [1,4,7,10].forEach(v=>{ s.append(mk("line",{x1:L,x2:W-R,y1:y(v),y2:y(v),stroke:"var(--grid)","stroke-width":1}));
+    const t=mk("text",{x:L-8,y:y(v)+4,"text-anchor":"end","font-size":11,fill:"var(--ink2)"}); t.textContent=v; s.append(t); });
+  const step=Math.max(1,Math.ceil(n/6));
+  series.forEach((p,i)=>{ if(i%step===0||i===n-1){ const [,m,d]=p.d.split("-").map(Number); const t=mk("text",{x:x(i),y:H-8,"text-anchor":"middle","font-size":11,fill:"var(--ink2)"}); t.textContent=`${m}/${d}`; s.append(t);} });
+  const line=(key,color)=>{
+    let seg=[]; const segs=[];
+    series.forEach((p,i)=>{ if(p[key]!=null) seg.push([x(i),y(p[key])]); else if(seg.length){segs.push(seg);seg=[];} }); if(seg.length) segs.push(seg);
+    segs.forEach(sg=>{ if(sg.length>1) s.append(mk("path",{d:"M"+sg.map(q=>q.join(",")).join("L"),fill:"none",stroke:color,"stroke-width":2,"stroke-linejoin":"round","stroke-linecap":"round"})); });
+    series.forEach((p,i)=>{ if(p[key]!=null) s.append(mk("circle",{cx:x(i),cy:y(p[key]),r:4,fill:color,stroke:"var(--surface-1)","stroke-width":2})); });
+  };
+  line("me","var(--series-1)"); line("hb","var(--series-2)");
+  const cross=mk("line",{y1:T,y2:H-B,stroke:"var(--ink2)","stroke-width":1,"stroke-dasharray":"3 3",visibility:"hidden"}); s.append(cross);
+  const hit=mk("rect",{x:L,y:0,width:W-L-R,height:H,fill:"transparent"}); s.append(hit);
+  const tip=$("#tip");
+  const move=ev=>{ if(!n) return; const r=s.getBoundingClientRect(); const px=(ev.clientX-r.left)*W/r.width;
+    const i=Math.max(0,Math.min(n-1, n<=1?0:Math.round((px-L)/((W-L-R)/(n-1))))); const p=series[i];
+    cross.setAttribute("x1",x(i)); cross.setAttribute("x2",x(i)); cross.setAttribute("visibility","visible");
+    tip.textContent=""; tip.append(el("div",{style:"font-weight:600",text:prettyDate(p.d)}),
+      el("div",null, el("span",{class:"dot d1"})," 본인 ", f1(p.me)), el("div",null, el("span",{class:"dot d2"})," 남편 관찰 ", f1(p.hb)),
+      el("div",{class:"muted",text:"수면 "+(p.sl==null?"–":f1(p.sl)+"h")}));
+    tip.style.display="block"; const bx=box.getBoundingClientRect(); let lx=ev.clientX-bx.left+12; if(lx+tip.offsetWidth>bx.width) lx=ev.clientX-bx.left-tip.offsetWidth-12;
+    tip.style.left=Math.max(0,lx)+"px"; tip.style.top="8px"; };
+  const hide=()=>{ tip.style.display="none"; cross.setAttribute("visibility","hidden"); };
+  hit.addEventListener("pointermove",move); hit.addEventListener("pointerdown",move); hit.addEventListener("pointerleave",hide);
+  box.insertBefore(s, tip);
+  if(!series.some(p=>p.me!=null||p.hb!=null)){ const t=mk("text",{x:W/2,y:H/2,"text-anchor":"middle","font-size":13,fill:"var(--ink2)"}); t.textContent="이 기간에 기분 점수 기록이 없어요"; s.append(t); }
+}
+
+function reportText(){
+  if(!lastReport) renderReport();
+  const {byDate,days,k,symSorted,flagged,todRows}=lastReport;
+  const lines=[];
+  lines.push(`[기분·컨디션 기록 요약] ${days.length?prettyDate(days[0])+" ~ "+prettyDate(days[days.length-1]):""}`);
+  lines.push(`기록한 날: ${byDate.size}일 / ${days.length}일`);
+  k.forEach(([l,v,u])=>lines.push(`- ${l}: ${v}${v==="–"?"":u}`));
+  lines.push(""); lines.push("[시간대별 패턴]");
+  lines.push(todRows.length? todRows.map(r=>`${r.name}: 기록 ${r.n}개, 평균 기분 ${f1(r.mood)}, 평균 불안 ${f1(r.anx)}${r.top?", 주요 증상 "+r.top:""}`).join("\n") : "없음");
+  lines.push(""); lines.push("[자주 나타난 증상]");
+  lines.push(symSorted.length? symSorted.map(([s,n])=>`${s} ${n}일`).join(", ") : "없음");
+  lines.push(""); lines.push("[주의가 필요했던 날]");
+  if(!flagged.length) lines.push("없음");
+  flagged.forEach(({d,l,f})=>{ lines.push(`${prettyDate(d)}: ${f.join(", ")}`); l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>lines.push(`   ${entryTime(e)} (${e.author==="husband"?"남편 관찰":"본인"}) ${[e.events,e.note].filter(Boolean).join(" / ")}`)); });
+  lines.push(""); lines.push("[날짜별 기록]");
+  [...byDate.entries()].sort((a,b)=>a[0].localeCompare(b[0])).forEach(([d,l])=>{
+    lines.push(prettyDate(d));
+    l.slice().sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds);
+      lines.push(`  - ${entryTime(e)} ${tod(entryTime(e))} ${e.author==="husband"?"남편 관찰":"본인"}: ${p.join(", ")}${(e.symptoms||[]).length?" | 증상: "+e.symptoms.join(", "):""}${e.events?" | 있었던 일: "+e.events:""}${e.note?" | 메모: "+e.note:""}`); });
+  });
+    return lines.join("\n");
+}
+
+$("#printBtn").addEventListener("click", ()=>window.print());
+$("#copyBtn").addEventListener("click", async ()=>{
+  const txt=reportText(); const ta=$("#copyArea"); ta.value=txt; ta.classList.remove("hidden");
+  try{ await navigator.clipboard.writeText(txt); toast("복사했어요"); }
+  catch(e){ ta.focus(); ta.select(); toast("아래 상자의 글을 길게 눌러 복사하세요"); }
+});
+
+
+
+})();
+</script>
+</body>
+</html>

@@ -57,6 +57,13 @@ input.txt{margin-top:8px;width:100%;border:1px solid var(--line);background:var(
 .day{background:var(--card);border:1px solid var(--line);border-radius:16px;padding:14px 16px;margin-bottom:10px}
 .day-h{display:flex;justify-content:space-between;align-items:baseline;gap:8px;flex-wrap:wrap}
 .day-h b{font-size:16px}
+details.day>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:8px;min-height:32px}
+details.day>summary::-webkit-details-marker{display:none}
+details.day>summary .sum{margin-left:auto;font-size:13px;color:var(--ink2);text-align:right}
+details.day>summary::after{content:"";flex:none;width:8px;height:8px;border-right:2px solid var(--ink2);border-bottom:2px solid var(--ink2);transform:rotate(45deg);transition:transform .15s;margin-left:4px}
+details.day[open]>summary::after{transform:rotate(-135deg)}
+details.day[open]>summary{padding-bottom:4px}
+details.day .flagdot{color:var(--warn);font-weight:700}
 .flag{display:inline-block;font-size:12px;font-weight:600;color:var(--warn);background:var(--warn-soft);border-radius:6px;padding:2px 7px;margin:2px 4px 2px 0}
 .stats{display:flex;gap:14px;flex-wrap:wrap;margin:8px 0;font-size:14px}
 .stats span b{font-variant-numeric:tabular-nums}
@@ -628,14 +635,20 @@ function renderEntry(e){
   if(e.note) box.append(el("div",{class:"note",text:e.note}));
   return box;
 }
+const dayOpen = new Map();
 function renderDays(){
   const root=$("#dayList"); root.textContent="";
   if(!entries.length){ root.append(el("div",{class:"card muted",text:"아직 기록이 없어요. ‘기록하기’에서 첫 기록을 남겨보세요."})); return; }
   for(const [date,list] of groupByDate(entries)){
     const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
-    const card=el("div",{class:"day"});
-    card.append(el("div",{class:"day-h"}, el("b",{text:prettyDate(date)}), el("span",{class:"muted",text:`기록 ${list.length}개`})));
-    const fl=dayFlags(list); if(fl.length){ const c=el("div"); fl.forEach(x=>c.append(el("span",{class:"flag",text:"⚠ "+x}))); card.append(c); }
+    const card=el("details",{class:"day"});
+    if(dayOpen.has(date) ? dayOpen.get(date) : date===today()) card.open=true;
+    card.addEventListener("toggle", ()=>dayOpen.set(date, card.open));
+    const fl=dayFlags(list);
+    const mm=avg(me.map(e=>e.mood)), hm=avg(hb.map(e=>e.mood));
+    const brief=[mm!=null?`빵댕이 ${f1(mm)}`:null, hm!=null?`뚠뚠이 ${f1(hm)}`:null, `기록 ${list.length}개`].filter(Boolean).join(" · ");
+    card.append(el("summary",null, el("b",{style:"font-size:16px",text:prettyDate(date)}), fl.length? el("span",{class:"flagdot",title:"주의 표시 있음",text:"⚠"}) : null, el("span",{class:"sum",text:brief})));
+    if(fl.length){ const c=el("div"); fl.forEach(x=>c.append(el("span",{class:"flag",text:"⚠ "+x}))); card.append(c); }
     const st=el("div",{class:"stats"});
     st.append(el("span",null, el("span",{class:"dot d1"})," 빵댕이 기분 ", el("b",{text:f1(avg(me.map(e=>e.mood)))})));
     st.append(el("span",null, el("span",{class:"dot d2"})," 뚠뚠이 관찰 ", el("b",{text:f1(avg(hb.map(e=>e.mood)))})));

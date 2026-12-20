@@ -235,6 +235,13 @@ details.fold[open]{padding-bottom:12px}
       </div>
     </div>
 
+    <div class="card" id="keyCard">
+      <h2>📋 진료 때 보여줄 핵심 요약</h2>
+      <div class="muted" id="keyRange" style="margin-bottom:6px"></div>
+      <ul id="keySum" style="margin:0;padding-left:18px;line-height:1.65"></ul>
+      <button class="btn noprint" id="copyKey" type="button" style="margin-top:12px">핵심 요약 복사</button>
+    </div>
+
     <div class="card">
       <h2 id="repTitle">진료용 요약</h2>
       <div class="muted" id="repRange"></div>
@@ -274,7 +281,7 @@ details.fold[open]{padding-bottom:12px}
     </div>
 
     <div class="noprint" style="display:flex;gap:8px;flex-wrap:wrap">
-      <button class="btn ghost" id="copyBtn" type="button">요약 텍스트 복사</button>
+      <button class="btn ghost" id="copyBtn" type="button">전체 기록 복사</button>
       <button class="btn ghost" id="printBtn" type="button">인쇄 / PDF로 저장</button>
     </div>
     <textarea id="copyArea" class="hidden" readonly style="margin-top:10px;min-height:200px"></textarea>
@@ -768,6 +775,7 @@ function renderReport(){
   });
 
   lastReport = {list, byDate, days, k, symSorted, flagged, todRows, careRows, careNotes, eatRows, eatNotes};
+  renderKey();
 }
 
 function drawChart(series){
@@ -806,6 +814,137 @@ function drawChart(series){
   if(!series.some(p=>p.me!=null||p.hb!=null)){ const t=mk("text",{x:W/2,y:H/2,"text-anchor":"middle","font-size":13,fill:"var(--ink2)"}); t.textContent="이 기간에 기분 점수 기록이 없어요"; s.append(t); }
 }
 
+/* ---------- 핵심 요약 ---------- */
+const cut = (t,n=70) => { t=String(t||"").replace(/\s+/g," ").trim(); return t.length>n ? t.slice(0,n)+"…" : t; };
+const dshort = d => { const [,m,dd]=d.split("-").map(Number); return `${m}/${dd}`; };
+function keySummary(){
+  if(!lastReport) renderReport();
+  const {list, byDate, days} = lastReport;
+  const items=[]; // {h:제목, t:내용}
+  const recDays = byDate.size;
+  const notes = list.filter(e=>e.kind!=="sleep");
+  const me = notes.filter(e=>e.author==="me"), hb = notes.filter(e=>e.author==="husband");
+  const has = (e,x) => (e.symptoms||[]).includes(x);
+  const daysWith = f => [...new Set(notes.filter(f).map(e=>e.date))].sort();
+  const say = e => cut(formalText([e.events,e.note].filter(Boolean).join(" / ")));
+
+  // 1. 위험 신호
+  const crisisDays = daysWith(e=>has(e,CRISIS));
+  if(crisisDays.length) items.push({h:"⚠ 죽고 싶은 생각·자해 충동", t:`${crisisDays.map(dshort).join(", ")}에 기록됨`, warn:true});
+
+  // 2. 기분
+  const dayMood = [...byDate.entries()].map(([d,l])=>[d,avg(l.filter(e=>e.author==="me").map(e=>e.mood))]).filter(x=>x[1]!=null);
+  const low = dayMood.filter(x=>x[1]<=3);
+  const mAvg = avg(me.map(e=>e.mood));
+  const depSym = ["우울감","눈물이 남","무기력","사람 피하기"];
+  const depEntries = me.filter(e=>(e.mood!=null&&e.mood<=3) || depSym.some(x=>has(e,x)));
+  const todCount = new Map(); depEntries.forEach(e=>{ const t=tod(entryTime(e)); todCount.set(t,(todCount.get(t)||0)+1); });
+  const todTop = [...todCount.entries()].sort((a,b)=>b[1]-a[1])[0];
+  const topTod = (todTop && todTop[1]>=3 && todTop[1]/depEntries.length>=0.5) ? [todTop[0]] : [];
+  const symCnt = depSym.map(x=>[x,daysWith(e=>e.author==="me"&&has(e,x)).length]).filter(x=>x[1]);
+  if(mAvg!=null || symCnt.length){
+    const parts=[];
+    if(mAvg!=null) parts.push(`평균 ${f1(mAvg)}/10`);
+    if(low.length) parts.push(`3 이하인 날 ${low.length}일(${low.map(x=>x[0]).sort().map(dshort).join(", ")})`);
+    if(symCnt.length) parts.push(symCnt.map(([x,n])=>`${x} ${n}일`).join(", "));
+    if(topTod.length) parts.push(`주로 ${topTod.join("·")}에 심해짐`);
+    items.push({h:"기분·우울", t:parts.join(" · ")});
+    const sev = e => (e.mood!=null ? (11-e.mood) : 0) + depSym.filter(x=>has(e,x)).length*2 + (has(e,CRISIS)?20:0);
+    depEntries.filter(e=>e.events||e.note).sort((a,b)=>sev(b)-sev(a)).slice(0,3)
+      .sort((a,b)=>(a.date+entryTime(a)).localeCompare(b.date+entryTime(b))).forEach(e=>items.push({h:"", t:`${dshort(e.date)} ${entryTime(e)} "${say(e)}"`, quote:true}));
+  }
+
+  // 3. 수면
+  const nights = list.filter(e=>e.kind==="sleep");
+  const sAvg = avg(nights.map(e=>e.sleep)), scAvg = avg(nights.map(e=>e.sleepScore));
+  const badNights = nights.filter(e=>["자다 깸","거의 못 잠","나쁨"].includes(e.sleepQ));
+  const insom = notes.filter(e=>has(e,"불면"));
+  if(nights.length || insom.length){
+    const parts=[];
+    if(sAvg!=null) parts.push(`평균 ${hm2(sAvg)}`);
+    if(scAvg!=null) parts.push(`워치 점수 평균 ${Math.round(scAvg)}`);
+    if(badNights.length) parts.push(`자다 깸·못 잠 ${badNights.length}일`);
+    if(insom.length) parts.push(`불면 기록 ${new Set(insom.map(e=>e.date)).size}일`);
+    items.push({h:"수면", t:parts.join(" · ")});
+    insom.filter(e=>e.events||e.note).slice(-2).forEach(e=>items.push({h:"", t:`${dshort(e.date)} "${say(e)}"`, quote:true}));
+  }
+
+  // 4. 불안·예민
+  const anxMax = notes.filter(e=>e.anxiety!=null).sort((a,b)=>b.anxiety-a.anxiety)[0];
+  const irrMax = notes.filter(e=>e.irritability!=null).sort((a,b)=>b.irritability-a.irritability)[0];
+  const prn = notes.filter(e=>(e.care||[]).includes("불안할 때 약"));
+  const panic = daysWith(e=>has(e,"공황·두근거림"));
+  const irrDays = daysWith(e=>has(e,"과민·분노") || (e.irritability!=null && e.irritability>=6));
+  if((anxMax&&anxMax.anxiety>=4) || (irrMax&&irrMax.irritability>=5) || prn.length || panic.length){
+    const parts=[];
+    if(anxMax && anxMax.anxiety>=4) parts.push(`불안 최고 ${anxMax.anxiety}/10(${dshort(anxMax.date)})`);
+    if(irrMax && irrMax.irritability>=5) parts.push(`짜증·예민 최고 ${irrMax.irritability}/10(${dshort(irrMax.date)})`);
+    if(irrDays.length>=2) parts.push(`예민했던 날 ${irrDays.length}일`);
+    if(panic.length) parts.push(`공황·두근거림 ${panic.length}일`);
+    if(prn.length) parts.push(`불안할 때 약 ${prn.length}회(${[...new Set(prn.map(e=>dshort(e.date)))].join(", ")})`);
+    items.push({h:"불안·예민", t:parts.join(" · ")});
+  }
+
+  // 5. 약·치료
+  const cnt = c => new Set(notes.filter(e=>(e.care||[]).includes(c)).map(e=>e.date)).size;
+  const am=cnt("아침약 복용"), pm=cnt("저녁약 복용"), miss=[...byDate.values()].filter(l=>l.some(missed)).length;
+  const tms = notes.filter(e=>(e.care||[]).includes("자기장치료(TMS)")).length;
+  if(am||pm||miss||tms){
+    const parts=[`아침약 ${am}일 · 저녁약 ${pm}일 기록 (기록한 ${recDays}일 중)`];
+    if(miss) parts.push(`빠뜨린 날 ${miss}일`);
+    if(tms) parts.push(`자기장치료 ${tms}회`);
+    items.push({h:"복약·치료", t:parts.join(" · ")});
+  }
+  const pain = notes.filter(e=>(e.care||[]).includes("진통제 복용"));
+  const head=daysWith(e=>has(e,"두통")).length, body=daysWith(e=>has(e,"신체통증")).length, nau=daysWith(e=>has(e,"속 울렁거림·메스꺼움")).length;
+  if(pain.length || head || body || nau){
+    const parts=[];
+    if(pain.length) parts.push(`진통제 ${pain.length}회(${new Set(pain.map(e=>e.date)).size}일)`);
+    const sx=[head?`두통 ${head}일`:null, body?`신체통증 ${body}일`:null, nau?`메스꺼움 ${nau}일`:null].filter(Boolean);
+    if(sx.length) parts.push(sx.join(", "));
+    const tmsPain = notes.filter(e=>/TMS|자기장/.test((e.events||"")+(e.note||"")+(e.careNote||"")) && (e.care||[]).includes("진통제 복용"));
+    if(tmsPain.length) parts.push("TMS 후 통증으로 진통제 복용 기록 있음");
+    items.push({h:"통증·신체 증상", t:parts.join(" · ")});
+  }
+
+  // 6. 식욕
+  const crave = notes.filter(e=>(e.eat||[]).some(x=>CRAVE.includes(x)));
+  const noApp = notes.filter(e=>(e.eat||[]).some(x=>x==="식욕 없음"||x==="식사 거름"));
+  if(crave.length || noApp.length){
+    const parts=[];
+    if(crave.length){ const t=new Map(); crave.forEach(e=>{const k=tod(entryTime(e)); t.set(k,(t.get(k)||0)+1);}); parts.push(`식욕 당김·폭식 ${crave.length}회(${[...t.keys()].join("·")})`); }
+    if(noApp.length) parts.push(`식욕 없음·식사 거름 ${noApp.length}회`);
+    items.push({h:"식욕", t:parts.join(" · ")});
+  }
+
+  // 7. 남편 관찰
+  const hAvg = avg(hb.map(e=>e.mood));
+  if(hb.length){
+    const parts=[`관찰 기록 ${hb.length}개`];
+    if(hAvg!=null) parts.push(`남편이 본 기분 평균 ${f1(hAvg)}/10${mAvg!=null?` (내 평가 ${f1(mAvg)})`:""}`);
+    items.push({h:"남편 관찰", t:parts.join(" · ")});
+  }
+  const range = days.length ? `${prettyDate(days[0])} ~ ${prettyDate(days[days.length-1])} · ${days.length}일 중 ${recDays}일 기록` : "";
+  return {range, items};
+}
+function keyText(){
+  const {range, items} = keySummary();
+  const out=[`[진료용 핵심 요약] ${range}`];
+  items.forEach(it=> out.push(it.quote ? `   - ${it.t}` : `• ${it.h}: ${it.t}`));
+  if(!items.length) out.push("이 기간에 기록이 없어요.");
+  return out.join("\n");
+}
+function renderKey(){
+  const {range, items} = keySummary();
+  $("#keyRange").textContent = range;
+  const ul=$("#keySum"); ul.textContent="";
+  if(!items.length){ ul.append(el("li",{class:"muted",text:"이 기간에 기록이 없어요."})); return; }
+  items.forEach(it=>{
+    if(it.quote){ ul.append(el("li",{style:"list-style:none;margin-left:-4px;color:var(--ink2);font-size:14px",text:"↳ "+it.t})); return; }
+    const li=el("li",it.warn?{style:"color:var(--warn)"}:null, el("b",{text:it.h+": "}), it.t); ul.append(li);
+  });
+}
+
 // 요약에서는 애칭을 '나'·'남편'으로 바꿔 적어요 (조사도 함께 맞춤)
 const FORMAL_MAP = [
   [/빵댕이가/g,"내가"],[/빵댕이는/g,"나는"],[/빵댕이를/g,"나를"],[/빵댕이와/g,"나와"],[/빵댕이/g,"나"],
@@ -839,10 +978,15 @@ function reportText(){
     l.filter(e=>e.kind!=="sleep").sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds); if((e.care||[]).length)p.push(e.care.join("·")); (e.medsTaken||[]).forEach(m=>p.push(`${String(m.slot||"약").replace(" 복용","")} 구성(${(m.items||[]).join(", ")})`)); if(e.careNote)p.push(e.careNote); if((e.eat||[]).length)p.push("식사 "+e.eat.join("·")); if(e.eatNote)p.push(e.eatNote);
       lines.push(`  - ${entryTime(e)} ${tod(entryTime(e))} ${e.author==="husband"?"남편 관찰":"나"}: ${p.join(", ")}${(e.symptoms||[]).length?" | 증상: "+e.symptoms.join(", "):""}${e.events?" | 있었던 일: "+e.events:""}${e.note?" | 메모: "+e.note:""}`); });
   });
-    return formalText(lines.join("\n"));
+    return keyText() + "\n\n" + formalText(lines.join("\n"));
 }
 
 $("#printBtn").addEventListener("click", ()=>window.print());
+$("#copyKey").addEventListener("click", async ()=>{
+  const txt=keyText(); const ta=$("#copyArea"); ta.value=txt; ta.classList.remove("hidden");
+  try{ await navigator.clipboard.writeText(txt); toast("핵심 요약을 복사했어요"); }
+  catch(e){ ta.focus(); ta.select(); toast("아래 상자의 글을 길게 눌러 복사하세요"); }
+});
 $("#copyBtn").addEventListener("click", async ()=>{
   const txt=reportText(); const ta=$("#copyArea"); ta.value=txt; ta.classList.remove("hidden");
   try{ await navigator.clipboard.writeText(txt); toast("복사했어요"); }

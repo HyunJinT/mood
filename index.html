@@ -717,7 +717,7 @@ function renderReport(){
   if(!careRows.length && !careNotes.length) cs.append(el("div",{class:"muted",text:"이 기간에 약·치료 기록이 없어요."}));
   else {
     const t=el("table"); careRows.forEach(x=>t.append(el("tr",null, el("td",{text:x.c}), el("td",{style:"text-align:right",text: x.c.startsWith("아침")||x.c.startsWith("저녁")||x.c===MISSED ? `${x.days}일` : `${x.times}회 (${x.days}일)`})))); cs.append(t);
-    careNotes.slice(-8).forEach(e=>cs.append(el("div",{class:"muted",style:"margin-top:4px",text:`${prettyDate(e.date)} ${entryTime(e)} · ${e.careNote}`})));
+    careNotes.slice(-8).forEach(e=>cs.append(el("div",{class:"muted",style:"margin-top:4px",text:formalText(`${prettyDate(e.date)} ${entryTime(e)} · ${e.careNote}`)})));
   }
 
   // eating summary
@@ -731,7 +731,7 @@ function renderReport(){
     eatRows.forEach(x=>{ let extra=""; if(CRAVE.includes(x.c)){ const m=new Map(); x.tods.forEach(v=>m.set(v,(m.get(v)||0)+1)); extra=" · "+[...m.entries()].sort((a,b)=>b[1]-a[1]).map(([k,n])=>`${k} ${n}`).join(", "); }
       t.append(el("tr",null, el("td",{text:x.c}), el("td",{style:"text-align:right",text:`${x.times}회 (${x.days}일)${extra}`}))); });
     es_.append(t);
-    eatNotes.slice(-8).forEach(e=>es_.append(el("div",{class:"muted",style:"margin-top:4px",text:`${prettyDate(e.date)} ${entryTime(e)} · ${e.eatNote}`})));
+    eatNotes.slice(-8).forEach(e=>es_.append(el("div",{class:"muted",style:"margin-top:4px",text:formalText(`${prettyDate(e.date)} ${entryTime(e)} · ${e.eatNote}`)})));
   }
 
   // time-of-day pattern
@@ -763,7 +763,7 @@ function renderReport(){
     const c=el("div",{style:"padding:8px 0;border-bottom:1px solid var(--line)"});
     c.append(el("b",{text:prettyDate(d)+" "}));
     f.forEach(x=>c.append(el("span",{class:"flag",text:x})));
-    l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>c.append(el("div",{class:"muted",style:"margin-top:3px",text:`${entryTime(e)} ${e.author==="husband"?"남편 관찰":"나"}: ${[e.events,e.note].filter(Boolean).join(" / ")}`})));
+    l.slice().sort(byTime).filter(e=>e.events||e.note).forEach(e=>c.append(el("div",{class:"muted",style:"margin-top:3px",text:formalText(`${entryTime(e)} ${e.author==="husband"?"남편 관찰":"나"}: ${[e.events,e.note].filter(Boolean).join(" / ")}`)})));
     fd.append(c);
   });
 
@@ -806,6 +806,12 @@ function drawChart(series){
   if(!series.some(p=>p.me!=null||p.hb!=null)){ const t=mk("text",{x:W/2,y:H/2,"text-anchor":"middle","font-size":13,fill:"var(--ink2)"}); t.textContent="이 기간에 기분 점수 기록이 없어요"; s.append(t); }
 }
 
+// 요약에서는 애칭을 '나'·'남편'으로 바꿔 적어요 (조사도 함께 맞춤)
+const FORMAL_MAP = [
+  [/빵댕이가/g,"내가"],[/빵댕이는/g,"나는"],[/빵댕이를/g,"나를"],[/빵댕이와/g,"나와"],[/빵댕이/g,"나"],
+  [/뚠뚠이가/g,"남편이"],[/뚠뚠이는/g,"남편은"],[/뚠뚠이를/g,"남편을"],[/뚠뚠이와/g,"남편과"],[/뚠뚠이랑/g,"남편이랑"],[/뚠뚠이/g,"남편"]
+];
+const formalText = t => FORMAL_MAP.reduce((acc,[re,to])=>acc.replace(re,to), String(t||""));
 function reportText(){
   if(!lastReport) renderReport();
   const {byDate,days,k,symSorted,flagged,todRows,careRows,careNotes,eatRows,eatNotes}=lastReport;
@@ -833,7 +839,7 @@ function reportText(){
     l.filter(e=>e.kind!=="sleep").sort(byTime).forEach(e=>{ const p=[]; if(e.mood!=null)p.push("기분 "+e.mood); if(e.energy!=null)p.push("에너지 "+e.energy); if(e.anxiety!=null)p.push("불안 "+e.anxiety); if(e.irritability!=null)p.push("예민 "+e.irritability); if(e.sleep!=null)p.push("수면 "+e.sleep+"h"); if(e.sleepQ)p.push("수면질 "+e.sleepQ); if(e.appetite)p.push("식욕 "+e.appetite); if(e.meds)p.push("약 "+e.meds); if((e.care||[]).length)p.push(e.care.join("·")); (e.medsTaken||[]).forEach(m=>p.push(`${String(m.slot||"약").replace(" 복용","")} 구성(${(m.items||[]).join(", ")})`)); if(e.careNote)p.push(e.careNote); if((e.eat||[]).length)p.push("식사 "+e.eat.join("·")); if(e.eatNote)p.push(e.eatNote);
       lines.push(`  - ${entryTime(e)} ${tod(entryTime(e))} ${e.author==="husband"?"남편 관찰":"나"}: ${p.join(", ")}${(e.symptoms||[]).length?" | 증상: "+e.symptoms.join(", "):""}${e.events?" | 있었던 일: "+e.events:""}${e.note?" | 메모: "+e.note:""}`); });
   });
-    return lines.join("\n");
+    return formalText(lines.join("\n"));
 }
 
 $("#printBtn").addEventListener("click", ()=>window.print());

@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>빵댕이의 마음 기록</title>
+<title>로그인이 필요합니다</title>
 <meta name="robots" content="noindex,nofollow">
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" type="image/png" href="favicon.png">
@@ -108,7 +108,7 @@ details.fold[open]{padding-bottom:12px}
 </head>
 <body>
 <div class="wrap">
-  <header>
+  <header id="top" class="hidden">
     <h1>빵댕이의 마음 기록</h1>
     <p>빵댕이와 뚠뚠이가 함께 적는 빵댕이의 회복 일기</p>
     <div class="status" id="status">불러오는 중…</div>
@@ -116,8 +116,7 @@ details.fold[open]{padding-bottom:12px}
   </header>
 
   <section id="loginBox" class="card hidden" style="margin-top:16px">
-    <h2>로그인</h2>
-    <p class="muted" style="margin-top:0">등록된 구글 계정으로만 볼 수 있어요.</p>
+    <h2>로그인이 필요합니다.</h2>
     <button class="btn" id="loginBtn" type="button">Google로 로그인</button>
     <p class="muted" id="loginMsg" style="margin-bottom:0"></p>
   </section>
@@ -150,7 +149,17 @@ details.fold[open]{padding-bottom:12px}
       <details class="fold"><summary>💊 약 복용 정보 <span class="val" id="v-care"></span></summary>
       <div class="chips" id="care"></div>
       <div class="medlist" id="medPreview"></div>
-      <input type="text" id="careNote" class="txt" placeholder="예: 불안해서 비상약 1알, 타이레놀 1알, 자기장치료 12회차"></details>
+      <input type="text" id="careNote" class="txt" placeholder="예: 불안해서 비상약 1알, 타이레놀 1알, 자기장치료 12회차">
+      <details class="fold" id="medFold"><summary>약 구성 관리</summary>
+        <div class="muted" id="medFoldNote"></div>
+        <label class="f" for="medFrom">언제부터 먹는 구성인가요?</label>
+        <input type="date" id="medFrom">
+        <label class="f" for="medAM">아침약 <small>한 줄에 약 하나씩</small></label>
+        <textarea id="medAM"></textarea>
+        <label class="f" for="medPM">저녁약 <small>한 줄에 약 하나씩</small></label>
+        <textarea id="medPM"></textarea>
+        <button class="btn" id="medSave" type="button" style="margin-top:12px">약 구성 저장</button>
+      </details></details>
 
       <details class="fold"><summary>🙂 마음 상태 <small>기분·우울·의욕·긴장·짜증</small> <span class="val" id="v-moodset"></span></summary>
       <label class="f" style="margin-top:2px">기분·우울 <small>1 매우 우울 · 10 매우 좋음</small></label>
@@ -333,14 +342,9 @@ const VISIT = "병원 진료";
 const MISSED = "약 빠뜨림";
 const EAT = ["아침","점심","저녁","간식·야식","식욕 당김","폭식","식욕 없음","식사 거름"];
 const CRAVE = ["식욕 당김","폭식"];
-/* 현재 처방 구성: '아침약 복용'·'저녁약 복용'을 누르면 이 목록이 그대로 함께 기록돼요. 처방이 바뀌면 여기만 고치면 되고, 예전 기록은 그때 구성으로 남아요. */
-const REGIMEN = {
-  "아침약 복용": ["유니작정 10mg (플루옥세틴) 1정","알마게이트정 500mg 1정","프리넥사서방정 25mg (데스벤라팍신) 1정"],
-  "저녁약 복용": ["탄산리튬정 300mg 반 알 (150mg)","알마게이트정 500mg 1정"]
-};
-/* 2026-12-22부터 저녁약에서 프리넥사 제외. 그 전 날짜로 새로 적을 때는 예전 구성을 써요. */
-const EVENING_CHANGE = "2026-12-22";
-const OLD_EVENING = ["탄산리튬정 300mg 반 알 (150mg)","알마게이트정 500mg 1정","프리넥사서방정 25mg (데스벤라팍신) 1정"];
+/* 약 구성은 코드에 두지 않고, 로그인해야 읽을 수 있는 저장소에 '적용 시작일'별로 보관해요. */
+const MED_SLOTS = ["아침약 복용","저녁약 복용"];
+const CONFIG_ID = "_medconfig";
 const AUTH = {me:"빵댕이", husband:"뚠뚠이"};
 
 const $ = s => document.querySelector(s);
@@ -382,8 +386,17 @@ symBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b)
 
 /* 접힌 제목 옆에 고른 값 보여주기 */
 function medItems(c){ const p=state.editId&&entries.find(x=>x.id===state.editId); const o=p&&(p.medsTaken||[]).find(m=>m.slot===c); if(o) return o.items||[];
-  if(c==="저녁약 복용" && ($("#date").value||today())<EVENING_CHANGE) return OLD_EVENING;
-  return REGIMEN[c]||[]; }
+  return medsOn(c, $("#date").value||today()); }
+// 그 날짜에 적용되는 약 구성. 첫 구성보다 앞선 날짜는 그 무렵 저장된 기록의 구성을 써요.
+function medsOn(c, date){
+  if(!medVersions.length) return [];
+  const v=medVersions.filter(x=>x.from<=date).pop();
+  return v ? (v[c]||[]) : pastMeds(c,date);
+}
+function pastMeds(c, date){
+  const es=entries.filter(e=>e.date<=date && (e.medsTaken||[]).some(m=>m.slot===c && (m.items||[]).length)).sort((a,b)=>(a.date+entryTime(a)).localeCompare(b.date+entryTime(b)));
+  const e=es.pop(); return e ? e.medsTaken.find(m=>m.slot===c).items : [];
+}
 function updateVals(){
   $("#v-moodset").textContent = [["mood","기분"],["energy","에너지"],["anxiety","불안"],["irritability","예민"]].map(([id,n])=>{ const v=scaleVal(id); return v==null?"":`${n} ${v}`; }).filter(Boolean).join(" · ");
   const short = c => c.replace(" 복용","");
@@ -395,7 +408,7 @@ function updateVals(){
   $("#v-events").textContent = $("#events").value.trim() ? "작성함" : "";
   $("#v-note").textContent = $("#note").value.trim() ? "작성함" : "";
   const pv=$("#medPreview"); pv.textContent="";
-  Object.keys(REGIMEN).filter(c=>state.care.has(c)).forEach(c=>pv.append(el("div",{text:`${short(c)}: ${medItems(c).join(", ")}`})));
+  MED_SLOTS.filter(c=>state.care.has(c)).forEach(c=>pv.append(el("div",{text:`${short(c)}: ${medItems(c).join(", ")||"약 구성이 아직 없어요. 아래 ‘약 구성 관리’에서 먼저 저장해 주세요."}`})));
   if(state.care.has(VISIT)) pv.append(el("div",{text:`병원 진료: ${prettyDate($("#date").value||today())} ${$("#time").value||nowHM()} · 이 시각 전후로 기록을 나눠 정리해요`}));
 }
 let timeEdited=false;
@@ -499,34 +512,44 @@ document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.targ
 
 /* ---------- data ---------- */
 const fixedOld=new Set();
-let db=null, uid=null, entries=[], visits=[], loaded=false, unsub=null, fb=null;
+let db=null, uid=null, entries=[], visits=[], medVersions=[], loaded=false, unsub=null, fb=null;
 const status = (msg, err) => { const s=$("#status"); s.textContent=msg; s.classList.toggle("err", !!err); };
 const CFG = window.APP_CONFIG || {};
 const FBV = "11.0.2";
 
-function showLogin(msg){ $("#app").classList.add("hidden"); $("#who").classList.add("hidden"); $("#loginBox").classList.remove("hidden"); $("#loginMsg").textContent=msg||""; status(""); }
+// 등록된 계정인지는 Firebase 규칙이 판단해요. 기록을 실제로 읽을 수 있을 때만 화면을 열어요.
+function showApp(){ $("#loginBox").classList.add("hidden"); $("#top").classList.remove("hidden"); $("#app").classList.remove("hidden"); document.title="빵댕이의 마음 기록"; }
+function showLogin(msg){ $("#app").classList.add("hidden"); $("#top").classList.add("hidden"); $("#who").classList.add("hidden"); $("#whoEmail").textContent=""; $("#loginBtn").classList.remove("hidden"); $("#loginBox").classList.remove("hidden"); $("#loginMsg").textContent=msg||""; document.title="로그인이 필요합니다"; status(""); }
 function subscribe(){
-  const loadTimer = setTimeout(()=>{ if(!loaded) status("서버 연결이 늦어지고 있어요. 인터넷 연결을 확인해 주세요.", true); }, 10000);
+  const loadTimer = setTimeout(()=>{ if(!loaded) { const m="서버 연결이 늦어지고 있어요. 인터넷 연결을 확인해 주세요."; status(m, true); $("#loginMsg").textContent=m; } }, 10000);
   if(unsub) unsub();
   unsub = db.subscribe(list=>{
     clearTimeout(loadTimer); loaded=true;
+    const arr=x=>Array.isArray(x)?x:Object.values(x||{});
+    const conf=list.find(e=>e.id===CONFIG_ID);
+    medVersions = arr(conf&&conf.versions).filter(v=>v&&v.from).map(v=>({from:v.from,[MED_SLOTS[0]]:arr(v.morning),[MED_SLOTS[1]]:arr(v.evening)})).sort((a,b)=>a.from.localeCompare(b.from));
+    list = list.filter(e=>e.id!==CONFIG_ID);
     entries = list;
+    showApp();
     // 예전 '두통·신체통증' 묶음 정리: 두통 또는 신체통증이 따로 함께 적힌 기록에서만 묶음 항목을 지움
     list.forEach(e=>{ const sy=e.symptoms||[]; if(sy.includes("두통·신체통증") && (sy.includes("신체통증")||sy.includes("두통")) && !fixedOld.has(e.id)){
       fixedOld.add(e.id); const rec=Object.assign({},e); delete rec.id; rec.symptoms=sy.filter(x=>x!=="두통·신체통증"); e.symptoms=rec.symptoms; db.set(e.id, rec).catch(()=>fixedOld.delete(e.id)); } });
     entries.sort((a,b)=> (b.date||"").localeCompare(a.date||"") || entryTime(b).localeCompare(entryTime(a)));
-    syncVisits();
+    syncVisits(); updateVals();
     status(`자동 저장됨 · 기록 ${entries.length}개`);
     renderDays();
     if(!$("#tab-doctor").classList.contains("hidden")) renderReport();
   }, err=>{ clearTimeout(loadTimer);
-    if(err && /permission/i.test((err.code||"")+(err.message||""))){ showLogin("이 계정은 등록되지 않았어요. 등록된 구글 계정으로 다시 로그인해 주세요."); db.signOut(); }
-    else status("기록을 불러오지 못했어요: "+(err&&err.message||"알 수 없는 오류"), true); });
+    if(err && /permission/i.test((err.code||"")+(err.message||""))){ deniedMsg="이 계정은 등록되지 않았어요. 등록된 구글 계정으로 로그인해 주세요."; showLogin(deniedMsg); db.signOut(); }
+    else { const m="기록을 불러오지 못했어요: "+(err&&err.message||"알 수 없는 오류"); status(m, true); $("#loginMsg").textContent=m; } });
 }
+let deniedMsg="";
+// 로그아웃하면 화면에 남은 약 구성·복사 글을 비움
+function resetView(){ ["medAM","medPM","copyArea"].forEach(id=>$("#"+id).value=""); $("#medFold").open=false; updateVals(); }
 function onUser(u){
-  if(!u){ if(unsub){unsub();unsub=null;} entries=[]; syncVisits(); showLogin(); return; }
+  if(!u){ if(unsub){unsub();unsub=null;} const m=deniedMsg; deniedMsg=""; loaded=false; entries=[]; medVersions=[]; lastReport=null; syncVisits(); renderDays(); renderReport(); resetView(); showLogin(m); return; }
   uid=u.uid;
-  $("#loginBox").classList.add("hidden"); $("#app").classList.remove("hidden");
+  $("#loginBtn").classList.add("hidden"); $("#loginMsg").textContent="계정을 확인하는 중…";
   $("#whoEmail").textContent=u.email; $("#who").classList.remove("hidden");
   status("불러오는 중…");
   subscribe();
@@ -570,6 +593,25 @@ $("#loginBtn").addEventListener("click", async ()=>{
 });
 $("#logout").addEventListener("click", ()=>{ store.set("author",""); state.author=""; renderAuthor(); db&&db.signOut(); });
 
+// 약 구성 칸을 고칠 때 바깥 입력폼이 다시 그려져 저장 버튼 클릭이 빗나가지 않게 함
+["input","change"].forEach(t=>$("#medFold").addEventListener(t, e=>e.stopPropagation()));
+$("#medFold").addEventListener("toggle", ()=>{ if(!$("#medFold").open) return;
+  const has=medVersions.length>0, get=c=>has?medsOn(c,today()):pastMeds(c,today());
+  $("#medFrom").value=today(); $("#medAM").value=get(MED_SLOTS[0]).join("\n"); $("#medPM").value=get(MED_SLOTS[1]).join("\n");
+  $("#medFoldNote").textContent = has ? "약이 바뀌면 여기서 고치고 저장하세요. 이미 저장된 기록은 바뀌지 않아요." : "최근 기록에서 불러온 목록이에요. 지금 드시는 약과 같은지 확인하고 고친 뒤 저장해 주세요."; });
+$("#medSave").addEventListener("click", async ()=>{
+  if(!db||!loaded) return;
+  const from=$("#medFrom").value, lines=id=>$("#"+id).value.split("\n").map(x=>x.trim()).filter(Boolean);
+  const am=lines("medAM"), pm=lines("medPM");
+  if(!from){ toast("시작 날짜를 적어주세요"); return; }
+  if(!am.length && !pm.length){ toast("약을 한 가지 이상 적어주세요"); return; }
+  const versions=medVersions.filter(v=>v.from!==from).map(v=>({from:v.from,morning:v[MED_SLOTS[0]],evening:v[MED_SLOTS[1]]})).concat({from,morning:am,evening:pm}).sort((a,b)=>a.from.localeCompare(b.from));
+  $("#medSave").disabled=true;
+  try{ await db.set(CONFIG_ID,{kind:"config",date:from,time:"00:00",author:state.author||"me",versions,by:uid||null,createdAt:Date.now(),updatedAt:Date.now()}); $("#medFold").open=false; toast("약 구성을 저장했어요"); }
+  catch(e){ toast("저장하지 못했어요. 권한이나 연결을 확인해 주세요"); }
+  finally{ $("#medSave").disabled=false; }
+});
+
 let saving=false;
 $("#save").addEventListener("click", async ()=>{
   if(saving) return;
@@ -598,7 +640,7 @@ $("#save").addEventListener("click", async ()=>{
     const prev = state.editId ? entries.find(x=>x.id===state.editId) : null;
     const editSleep = prev && prev.kind==="sleep";
     const now = Date.now();
-    rec.medsTaken = Object.keys(REGIMEN).filter(c=>state.care.has(c)).map(c=>({slot:c, items:medItems(c).slice()}));
+    rec.medsTaken = MED_SLOTS.filter(c=>state.care.has(c)).map(c=>({slot:c, items:medItems(c).slice()})).filter(m=>m.items.length);
     if(!moodEmpty){ const id = (prev && !editSleep) ? prev.id : newId(); rec.createdAt = (prev && !editSleep && prev.createdAt) || now; rec.updatedAt = now; await db.set(id, rec); }
     if(!sleepEmpty){ const id = editSleep ? prev.id : newId()+"s"; srec.createdAt = (editSleep && prev.createdAt) || now; srec.updatedAt = now; await db.set(id, srec); }
     toast(state.editId ? "수정했어요" : "저장했어요");

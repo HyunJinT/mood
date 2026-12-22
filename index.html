@@ -336,8 +336,11 @@ const CRAVE = ["식욕 당김","폭식"];
 /* 현재 처방 구성: '아침약 복용'·'저녁약 복용'을 누르면 이 목록이 그대로 함께 기록돼요. 처방이 바뀌면 여기만 고치면 되고, 예전 기록은 그때 구성으로 남아요. */
 const REGIMEN = {
   "아침약 복용": ["유니작정 10mg (플루옥세틴) 1정","알마게이트정 500mg 1정","프리넥사서방정 25mg (데스벤라팍신) 1정"],
-  "저녁약 복용": ["탄산리튬정 300mg 반 알 (150mg)","알마게이트정 500mg 1정","프리넥사서방정 25mg (데스벤라팍신) 1정"]
+  "저녁약 복용": ["탄산리튬정 300mg 반 알 (150mg)","알마게이트정 500mg 1정"]
 };
+/* 2026-12-22부터 저녁약에서 프리넥사 제외. 그 전 날짜로 새로 적을 때는 예전 구성을 써요. */
+const EVENING_CHANGE = "2026-12-22";
+const OLD_EVENING = ["탄산리튬정 300mg 반 알 (150mg)","알마게이트정 500mg 1정","프리넥사서방정 25mg (데스벤라팍신) 1정"];
 const AUTH = {me:"빵댕이", husband:"뚠뚠이"};
 
 const $ = s => document.querySelector(s);
@@ -378,7 +381,9 @@ symBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b)
   $("#crisis").classList.toggle("hidden", !state.sym.has(CRISIS)); updateVals(); });
 
 /* 접힌 제목 옆에 고른 값 보여주기 */
-function medItems(c){ const p=state.editId&&entries.find(x=>x.id===state.editId); const o=p&&(p.medsTaken||[]).find(m=>m.slot===c); return o?(o.items||[]):(REGIMEN[c]||[]); }
+function medItems(c){ const p=state.editId&&entries.find(x=>x.id===state.editId); const o=p&&(p.medsTaken||[]).find(m=>m.slot===c); if(o) return o.items||[];
+  if(c==="저녁약 복용" && ($("#date").value||today())<EVENING_CHANGE) return OLD_EVENING;
+  return REGIMEN[c]||[]; }
 function updateVals(){
   $("#v-moodset").textContent = [["mood","기분"],["energy","에너지"],["anxiety","불안"],["irritability","예민"]].map(([id,n])=>{ const v=scaleVal(id); return v==null?"":`${n} ${v}`; }).filter(Boolean).join(" · ");
   const short = c => c.replace(" 복용","");

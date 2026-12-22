@@ -219,12 +219,22 @@ details.fold[open]{padding-bottom:12px}
 
   <!-- 날짜별 정리 -->
   <section id="tab-days" class="hidden">
+    <div class="card hidden" id="dayPeriodCard">
+      <label class="f" style="margin-top:0">🏥 진료 기준으로 보기</label>
+      <div class="seg" id="dayPeriods"></div>
+      <div class="muted" id="dayPeriodText" style="margin-top:8px"></div>
+    </div>
     <div id="dayList"></div>
   </section>
 
   <!-- 진료용 요약 -->
   <section id="tab-doctor" class="hidden">
     <div class="card noprint">
+      <div id="repPeriodBox" class="hidden" style="margin-bottom:14px">
+        <label class="f" style="margin-top:0">🏥 진료 기준</label>
+        <div class="seg" id="repPeriods"></div>
+      </div>
+      <div class="muted" id="visitHint" style="margin-bottom:12px">‘약 복용 정보’에서 ‘병원 진료’를 누르고 저장하면 진료 전과 후로 나눠서 볼 수 있어요.</div>
       <label class="f" style="margin-top:0">기간</label>
       <div class="seg" id="range">
         <button type="button" data-v="7">최근 7일</button>
@@ -318,7 +328,8 @@ window.APP_CONFIG = {
 "use strict";
 const SYMPTOMS = ["우울감","무기력","눈물이 남","불면","과다수면","집중력 저하","공황·두근거림","과민·분노","들뜸·과활동","충동적 행동","말이 많아짐","사람 피하기","두통","신체통증","속 울렁거림·메스꺼움","음주"];
 const CRISIS = "죽고 싶은 생각·자해 충동";
-const CARE = ["아침약 복용","저녁약 복용","불안할 때 약","진통제 복용","자기장치료(TMS)","약 빠뜨림"];
+const CARE = ["아침약 복용","저녁약 복용","불안할 때 약","진통제 복용","자기장치료(TMS)","병원 진료","약 빠뜨림"];
+const VISIT = "병원 진료";
 const MISSED = "약 빠뜨림";
 const EAT = ["아침","점심","저녁","간식·야식","식욕 당김","폭식","식욕 없음","식사 거름"];
 const CRAVE = ["식욕 당김","폭식"];
@@ -380,7 +391,10 @@ function updateVals(){
   $("#v-note").textContent = $("#note").value.trim() ? "작성함" : "";
   const pv=$("#medPreview"); pv.textContent="";
   Object.keys(REGIMEN).filter(c=>state.care.has(c)).forEach(c=>pv.append(el("div",{text:`${short(c)}: ${medItems(c).join(", ")}`})));
+  if(state.care.has(VISIT)) pv.append(el("div",{text:`병원 진료: ${prettyDate($("#date").value||today())} ${$("#time").value||nowHM()} · 이 시각 전후로 기록을 나눠 정리해요`}));
 }
+let timeEdited=false;
+$("#time").addEventListener("input", ()=>{ timeEdited=true; });
 const closeFolds = () => document.querySelectorAll("#tab-write details.fold").forEach(d=>d.open=false);
 $("#tab-write").addEventListener("input", ()=>updateVals());
 $("#tab-write").addEventListener("change", ()=>updateVals());
@@ -393,7 +407,7 @@ $("#date").value = today(); $("#time").value = nowHM();
 setTimeout(()=>{ loadDraft(); updateVals(); },0);
 
 function resetForm(){
-  state.editId=null; state.sym.clear();
+  state.editId=null; timeEdited=false; state.sym.clear();
   ["mood","energy","anxiety","irritability"].forEach(id=>setScale(id,null));
   ["sleepH","sleepM","sleepScore","bed","wake","events","note","careNote","eatNote","sleepQ"].forEach(id=>$("#"+id).value="");
   $("#sleepDate").value=defaultSleepDate(); sleepHint(); $("#daily").open=false;
@@ -424,7 +438,7 @@ $("#cancelEdit").addEventListener("click", resetForm);
 const careBox = $("#care");
 CARE.forEach(c=>{ const b=el("button",{type:"button","aria-pressed":"false",text:c}); if(c===MISSED) b.className="danger"; b.dataset.v=c; careBox.append(b); });
 careBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const v=b.dataset.v;
-  if(state.care.has(v)) state.care.delete(v); else state.care.add(v); b.setAttribute("aria-pressed", String(state.care.has(v))); updateVals(); });
+  if(state.care.has(v)) state.care.delete(v); else { state.care.add(v); if(v===VISIT && !state.editId && !timeEdited) $("#time").value=nowHM(); } b.setAttribute("aria-pressed", String(state.care.has(v))); updateVals(); });
 const eatBox = $("#eat");
 EAT.forEach(c=>{ const b=el("button",{type:"button","aria-pressed":"false",text:c}); b.dataset.v=c; eatBox.append(b); });
 eatBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const v=b.dataset.v;
@@ -480,7 +494,7 @@ document.querySelector("nav.tabs").addEventListener("click", e=>{ const b=e.targ
 
 /* ---------- data ---------- */
 const fixedOld=new Set();
-let db=null, uid=null, entries=[], loaded=false, unsub=null, fb=null;
+let db=null, uid=null, entries=[], visits=[], loaded=false, unsub=null, fb=null;
 const status = (msg, err) => { const s=$("#status"); s.textContent=msg; s.classList.toggle("err", !!err); };
 const CFG = window.APP_CONFIG || {};
 const FBV = "11.0.2";
@@ -496,6 +510,7 @@ function subscribe(){
     list.forEach(e=>{ const sy=e.symptoms||[]; if(sy.includes("두통·신체통증") && (sy.includes("신체통증")||sy.includes("두통")) && !fixedOld.has(e.id)){
       fixedOld.add(e.id); const rec=Object.assign({},e); delete rec.id; rec.symptoms=sy.filter(x=>x!=="두통·신체통증"); e.symptoms=rec.symptoms; db.set(e.id, rec).catch(()=>fixedOld.delete(e.id)); } });
     entries.sort((a,b)=> (b.date||"").localeCompare(a.date||"") || entryTime(b).localeCompare(entryTime(a)));
+    syncVisits();
     status(`자동 저장됨 · 기록 ${entries.length}개`);
     renderDays();
     if(!$("#tab-doctor").classList.contains("hidden")) renderReport();
@@ -504,7 +519,7 @@ function subscribe(){
     else status("기록을 불러오지 못했어요: "+(err&&err.message||"알 수 없는 오류"), true); });
 }
 function onUser(u){
-  if(!u){ if(unsub){unsub();unsub=null;} entries=[]; showLogin(); return; }
+  if(!u){ if(unsub){unsub();unsub=null;} entries=[]; syncVisits(); showLogin(); return; }
   uid=u.uid;
   $("#loginBox").classList.add("hidden"); $("#app").classList.remove("hidden");
   $("#whoEmail").textContent=u.email; $("#who").classList.remove("hidden");
@@ -582,6 +597,7 @@ $("#save").addEventListener("click", async ()=>{
     if(!moodEmpty){ const id = (prev && !editSleep) ? prev.id : newId(); rec.createdAt = (prev && !editSleep && prev.createdAt) || now; rec.updatedAt = now; await db.set(id, rec); }
     if(!sleepEmpty){ const id = editSleep ? prev.id : newId()+"s"; srec.createdAt = (editSleep && prev.createdAt) || now; srec.updatedAt = now; await db.set(id, srec); }
     toast(state.editId ? "수정했어요" : "저장했어요");
+    if(!moodEmpty && state.care.has(VISIT) && !(prev && isVisit(prev))){ dayRange="cur"; setRange("cur"); renderDays(); }
     const hadCrisis = rec.symptoms.includes(CRISIS);
     resetForm();
     if(hadCrisis) $("#crisis").classList.remove("hidden");
@@ -618,7 +634,36 @@ function dayFlags(list, formal){
   return f;
 }
 
+/* ---------- 병원 진료 기준 구간 ---------- */
+// 진료 시각까지(그 진료 기록 포함)는 이전 구간, 그 뒤부터는 다음 구간.
+// 수면 기록은 적은 시각이 아니라 '그날 밤' 잠이므로 그날의 맨 끝으로 봐요.
+const isVisit = e => (e.care||[]).includes(VISIT);
+const stamp = e => e.date+" "+(e.kind==="sleep" ? "24:00" : entryTime(e));
+function syncVisits(){
+  const seen=new Set();
+  visits = entries.filter(e=>e.date && isVisit(e)).sort((a,b)=>stamp(a).localeCompare(stamp(b))).filter(v=>!seen.has(stamp(v)) && seen.add(stamp(v)));
+  renderRangeBtns();
+}
+function visitPeriods(){
+  if(!visits.length) return [];
+  const out = visits.map((v,i)=>({id:"v:"+v.id, from:visits[i-1]||null, to:v}));
+  out.push({id:"open", from:visits[visits.length-1], to:null});
+  const now = today()+" "+nowHM();
+  return out.filter(p=>!p.from || stamp(p.from)<=now);
+}
+function findPeriod(sel){ const ps=visitPeriods(); return ps.find(p=>p.id===sel) || ps[ps.length-1] || null; }
+const inPeriod = (e,p) => (!p.from || stamp(e)>stamp(p.from)) && (!p.to || stamp(e)<=stamp(p.to));
+const periodLabel = p => p.to ? `${dshort(p.to.date)} 진료까지` : "마지막 진료 이후";
+const periodText = p => (p.from ? `${prettyDate(p.from.date)} ${entryTime(p.from)} 진료 후` : "첫 기록")+" ~ "+(p.to ? `${prettyDate(p.to.date)} ${entryTime(p.to)} 진료까지` : "지금");
+function periodButtons(box, activeId, onPick, extra){
+  box.textContent="";
+  const ps=visitPeriods(); const last=ps.length-1;
+  ps.map((p,i)=>[i===last?"cur":p.id, periodLabel(p), p.id]).reverse().concat(extra||[]).forEach(([v,label,id])=>{
+    const b=el("button",{type:"button","aria-pressed":String(id===activeId),text:label}); b.onclick=()=>onPick(v); box.append(b); });
+}
+
 /* ---------- 날짜별 정리 ---------- */
+let dayRange="cur";
 const sleepText = e => [e.sleep!=null?`수면 ${hm2(e.sleep)}`:null, (e.bed&&e.wake)?`${e.bed} 취침 ~ ${e.wake} 기상`:(e.bed?`${e.bed} 취침`:(e.wake?`${e.wake} 기상`:null)), e.sleepScore!=null?`점수 ${e.sleepScore}`:null, e.sleepQ?`느낌 ${e.sleepQ}`:null].filter(Boolean).join(" · ");
 function renderEntry(e){
   const box = el("div",{class:"entry"});
@@ -638,7 +683,7 @@ function renderEntry(e){
   if(e.appetite) parts.push(`식욕 ${e.appetite}`); if(e.meds) parts.push(`약 ${e.meds}`);
   const careTags = (e.care||[]);
   if(parts.length) box.append(el("div",{style:"margin-top:4px",text:parts.join(" · ")}));
-  if(careTags.length || e.careNote){ const c=el("div"); careTags.forEach(s=>c.append(el("span",{class:"tag",style:"background:var(--accent-soft)",text:"💊 "+s}))); if(e.careNote) c.append(el("span",{class:"muted",style:"margin-left:4px",text:e.careNote})); box.append(c); }
+  if(careTags.length || e.careNote){ const c=el("div"); careTags.forEach(s=>c.append(el("span",{class:"tag",style:"background:var(--accent-soft)",text:(s===VISIT?"🏥 ":"💊 ")+s}))); if(e.careNote) c.append(el("span",{class:"muted",style:"margin-left:4px",text:e.careNote})); box.append(c); }
   (e.medsTaken||[]).forEach(m=>box.append(el("div",{class:"medlist",text:`${String(m.slot||"약").replace(" 복용","")}: ${(m.items||[]).join(", ")}`})));
   if((e.eat||[]).length || e.eatNote){ const c=el("div"); (e.eat||[]).forEach(s=>c.append(el("span",{class:"tag",style:CRAVE.includes(s)?"background:var(--warn-soft)":"",text:"🍽 "+s}))); if(e.eatNote) c.append(el("span",{class:"muted",style:"margin-left:4px",text:e.eatNote})); box.append(c); }
   if((e.symptoms||[]).length){ const c=el("div"); e.symptoms.forEach(s=>c.append(el("span",{class:"tag",text:s}))); box.append(c); }
@@ -649,8 +694,14 @@ function renderEntry(e){
 const dayOpen = new Map();
 function renderDays(){
   const root=$("#dayList"); root.textContent="";
+  const p = dayRange==="all" ? null : findPeriod(dayRange);
+  $("#dayPeriodCard").classList.toggle("hidden", !visits.length);
+  periodButtons($("#dayPeriods"), p?p.id:"all", v=>{ dayRange=v; renderDays(); }, [["all","전체","all"]]);
+  $("#dayPeriodText").textContent = p ? periodText(p) : "모든 기록";
+  const shown = p ? entries.filter(e=>inPeriod(e,p)) : entries;
+  if(entries.length && !shown.length) root.append(el("div",{class:"card muted",text:"이 구간에는 아직 기록이 없어요. 이전 기록은 위에서 다른 구간이나 ‘전체’를 누르면 볼 수 있어요."}));
   if(!entries.length){ root.append(el("div",{class:"card muted",text:"아직 기록이 없어요. ‘기록하기’에서 첫 기록을 남겨보세요."})); return; }
-  for(const [date,list] of groupByDate(entries)){
+  for(const [date,list] of groupByDate(shown)){
     const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
     const card=el("details",{class:"day"});
     if(dayOpen.has(date) ? dayOpen.get(date) : date===today()) card.open=true;
@@ -672,21 +723,36 @@ function renderDays(){
 }
 
 /* ---------- 진료용 요약 ---------- */
-let range = store.get("range") || "14";
-function renderRangeBtns(){ $("#range").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(b.dataset.v===range))); }
-$("#range").addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; range=b.dataset.v; store.set("range",range); renderRangeBtns(); renderReport(); });
+let range = store.get("range2") || "cur";
+const byVisit = () => range==="cur" || range.startsWith("v:");
+const activePeriod = () => byVisit() ? findPeriod(range) : null;
+const dayCount = () => byVisit() ? "14" : range; // 진료 기록이 아직 없으면 2주
+function setRange(v){ range=v; store.set("range2",v); $("#copyArea").value=""; $("#copyArea").classList.add("hidden"); renderRangeBtns(); renderReport(); }
+function renderRangeBtns(){
+  const p=activePeriod();
+  $("#repPeriodBox").classList.toggle("hidden", !visits.length);
+  $("#visitHint").classList.toggle("hidden", !!visits.length);
+  periodButtons($("#repPeriods"), p?p.id:"", setRange);
+  $("#range").querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(!p && b.dataset.v===dayCount())));
+}
+const rangeText = days => { const p=activePeriod(); return p ? periodText(p) : days.length ? `${prettyDate(days[0])} ~ ${prettyDate(days[days.length-1])}` : ""; };
+$("#range").addEventListener("click", e=>{ const b=e.target.closest("button"); if(b) setRange(b.dataset.v); });
 renderRangeBtns();
 
 function periodEntries(){
+  const p=activePeriod();
+  if(p) return entries.filter(e=>inPeriod(e,p) && e.date<=today());
   if(range==="all") return entries.slice();
-  const d=new Date(); d.setDate(d.getDate()-Number(range)+1); const from=ymd(d);
+  const d=new Date(); d.setDate(d.getDate()-Number(dayCount())+1); const from=ymd(d);
   return entries.filter(e=>e.date>=from && e.date<=today());
 }
 function periodDays(list){
-  let start;
-  if(range==="all"){ start = list.length? list.map(e=>e.date).sort()[0] : today(); }
-  else { const d=new Date(); d.setDate(d.getDate()-Number(range)+1); start=ymd(d); }
-  const out=[]; const [y,m,dd]=start.split("-").map(Number); const cur=new Date(y,m-1,dd); const end=today();
+  let start; const p=activePeriod();
+  if(p && p.from) start=p.from.date;
+  else if(p || range==="all"){ start = list.length? list.map(e=>e.date).sort()[0] : today(); }
+  else { const d=new Date(); d.setDate(d.getDate()-Number(dayCount())+1); start=ymd(d); }
+  const out=[]; const [y,m,dd]=start.split("-").map(Number); const cur=new Date(y,m-1,dd); const end = p&&p.to&&p.to.date<today() ? p.to.date : today();
+  if(start>end) return [end];
   while(ymd(cur)<=end){ out.push(ymd(cur)); cur.setDate(cur.getDate()+1); if(out.length>400) break; }
   return out;
 }
@@ -696,7 +762,7 @@ function renderReport(){
   const byDate=new Map(groupByDate(list));
   const me=list.filter(e=>e.author==="me"), hb=list.filter(e=>e.author==="husband");
   const recordedDays=byDate.size;
-  $("#repRange").textContent = days.length ? `${prettyDate(days[0])} ~ ${prettyDate(days[days.length-1])} · ${days.length}일 중 ${recordedDays}일 기록` : "";
+  $("#repRange").textContent = `${rangeText(days)} · ${days.length}일 중 ${recordedDays}일 기록`;
   const lowDays=[...byDate.values()].filter(l=>{const m=avg(l.map(e=>e.mood)); return m!=null&&m<=3;}).length;
   const missedDays=[...byDate.values()].filter(l=>l.some(missed)).length;
   const k = [
@@ -924,7 +990,7 @@ function keySummary(){
     if(hAvg!=null) parts.push(`남편이 본 기분 평균 ${f1(hAvg)}/10${mAvg!=null?` (내 평가 ${f1(mAvg)})`:""}`);
     items.push({h:"남편 관찰", t:parts.join(" · ")});
   }
-  const range = days.length ? `${prettyDate(days[0])} ~ ${prettyDate(days[days.length-1])} · ${days.length}일 중 ${recDays}일 기록` : "";
+  const range = `${rangeText(days)} · ${days.length}일 중 ${recDays}일 기록`;
   return {range, items};
 }
 function keyText(){
@@ -955,7 +1021,7 @@ function reportText(){
   if(!lastReport) renderReport();
   const {byDate,days,k,symSorted,flagged,todRows,careRows,careNotes,eatRows,eatNotes}=lastReport;
   const lines=[];
-  lines.push(`[기분·컨디션 기록 요약] ${days.length?prettyDate(days[0])+" ~ "+prettyDate(days[days.length-1]):""}`);
+  lines.push(`[기분·컨디션 기록 요약] ${rangeText(days)}`);
   lines.push(`기록한 날: ${byDate.size}일 / ${days.length}일`);
   k.forEach(([l,v,u])=>lines.push(`- ${l}: ${v}${v==="–"?"":u}`));
   lines.push(""); lines.push("[약·치료]");

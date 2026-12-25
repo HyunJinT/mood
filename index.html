@@ -96,6 +96,14 @@ details.fold[open]>summary::after{transform:rotate(-135deg)}
 details.fold[open]{padding-bottom:12px}
 .val{color:var(--accent);font-weight:700;font-size:14px;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .medlist{font-size:13px;color:var(--ink2);margin-top:6px}
+.shot{display:flex;align-items:center;justify-content:center;min-height:44px;border:1px dashed var(--accent);border-radius:12px;color:var(--accent);background:var(--accent-soft);font-weight:700;font-size:15px;padding:8px 12px;cursor:pointer;text-align:center;position:relative}
+.shot.sm{display:inline-flex;min-height:40px;font-size:13px;font-weight:600;margin-top:8px}
+.shot input{position:absolute;inset:0;width:100%;height:100%;opacity:0;cursor:pointer}
+.shot:focus-within{outline:2px solid var(--accent);outline-offset:2px}
+.shot.busy{opacity:.6;pointer-events:none}
+.stage4{display:grid;grid-template-columns:repeat(4,1fr);gap:8px}
+.stage4 label{font-size:12.5px;color:var(--ink2);display:block}
+.stage4 input[type=number]{padding:10px 8px;margin-top:2px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:var(--bg);padding:10px 16px;border-radius:10px;font-size:14px;opacity:0;transition:opacity .2s;pointer-events:none;z-index:20}
 .toast.on{opacity:1}
 @media print{
@@ -156,8 +164,10 @@ details.fold[open]{padding-bottom:12px}
         <input type="date" id="medFrom">
         <label class="f" for="medAM">아침약 <small>한 줄에 약 하나씩</small></label>
         <textarea id="medAM"></textarea>
+        <label class="shot sm"><span>📷 사진에서 글자 가져오기</span><input type="file" data-ocr="medAM" accept="image/*" aria-label="사진에서 글자 가져오기"></label>
         <label class="f" for="medPM">저녁약 <small>한 줄에 약 하나씩</small></label>
         <textarea id="medPM"></textarea>
+        <label class="shot sm"><span>📷 사진에서 글자 가져오기</span><input type="file" data-ocr="medPM" accept="image/*" aria-label="사진에서 글자 가져오기"></label>
         <button class="btn" id="medSave" type="button" style="margin-top:12px">약 구성 저장</button>
       </details></details>
 
@@ -177,13 +187,19 @@ details.fold[open]{padding-bottom:12px}
 
       <details id="daily" class="fold">
       <summary>🌙 수면 <span class="val" id="v-daily"></span></summary>
-      <label class="f" style="margin-top:6px">어느 날 밤 잠인가요?</label>
+      <label class="shot" id="sleepShotBox"><span id="sleepShotText">📷 삼성헬스 캡처로 자동 입력</span><input type="file" id="sleepShot" accept="image/*" multiple aria-label="삼성헬스 캡처로 자동 입력"></label>
+      <div class="muted" style="margin-top:6px">같은 날 화면이면 여러 장을 한 번에 골라도 돼요. 사진은 이 기기 안에서만 읽고 저장하지 않아요.</div>
+      <div id="shotResult" class="notice hidden" style="background:var(--accent-soft);border-color:var(--accent)" aria-live="polite">
+        <div id="shotLines"></div>
+        <button class="btn" id="shotSave" type="button" style="margin-top:10px">맞아요, 저장하기</button>
+      </div>
+      <label class="f">어느 날 밤 잠인가요?</label>
       <input type="date" id="sleepDate">
       <div class="muted" id="sleepHint" style="margin-top:4px"></div>
-      <div class="muted" style="margin-top:10px">워치(삼성헬스)에 나온 값을 그대로 적어주세요. 아는 것만 적어도 돼요.</div>
+      <div class="muted" style="margin-top:10px">직접 적거나 고칠 수도 있어요. 아는 것만 적어도 돼요.</div>
       <label class="f">실제 수면 시간</label>
       <div class="row">
-        <div style="display:flex;align-items:center;gap:6px"><input type="number" id="sleepH" inputmode="numeric" min="0" max="24" placeholder="6"><span>시간</span></div>
+        <div style="display:flex;align-items:center;gap:6px"><input type="number" id="sleepH" inputmode="numeric" min="0" max="24" placeholder="6"><span style="white-space:nowrap">시간</span></div>
         <div style="display:flex;align-items:center;gap:6px"><input type="number" id="sleepM" inputmode="numeric" min="0" max="59" placeholder="42"><span>분</span></div>
       </div>
       <div class="row">
@@ -200,6 +216,13 @@ details.fold[open]{padding-bottom:12px}
           <select id="sleepQ"><option value="">선택</option><option>좋음</option><option>보통</option><option>나쁨</option><option>자다 깸</option><option>거의 못 잠</option></select>
         </div>
       </div>
+      <label class="f">수면 단계 <small>워치 · 분 단위</small></label>
+      <div class="stage4">
+        <label>깸<input type="number" id="stAwake" inputmode="numeric" min="0" max="1440"></label>
+        <label>렘<input type="number" id="stRem" inputmode="numeric" min="0" max="1440"></label>
+        <label>얕은<input type="number" id="stLight" inputmode="numeric" min="0" max="1440"></label>
+        <label>깊은<input type="number" id="stDeep" inputmode="numeric" min="0" max="1440"></label>
+      </div>
       </details>
 
 
@@ -212,10 +235,12 @@ details.fold[open]{padding-bottom:12px}
       </div>
 
       <details class="fold"><summary>📝 상황·있었던 일 <span class="val" id="v-events"></span></summary>
-      <textarea id="events" placeholder="예: 회사에서 발표 후, 가족과 다툼, 생리 시작, 약 먹고 1시간 뒤 등"></textarea></details>
+      <textarea id="events" placeholder="예: 회사에서 발표 후, 가족과 다툼, 생리 시작, 약 먹고 1시간 뒤 등"></textarea>
+      <label class="shot sm"><span>📷 사진에서 글자 가져오기</span><input type="file" data-ocr="events" accept="image/*" aria-label="사진에서 글자 가져오기"></label></details>
 
       <details class="fold"><summary>✏ 메모 <span class="val" id="v-note"></span></summary>
-      <textarea id="note" placeholder="오늘 느낀 점, 뚠뚠이가 본 모습, 의사에게 묻고 싶은 것 등"></textarea></details>
+      <textarea id="note" placeholder="오늘 느낀 점, 뚠뚠이가 본 모습, 의사에게 묻고 싶은 것 등"></textarea>
+      <label class="shot sm"><span>📷 사진에서 글자 가져오기</span><input type="file" data-ocr="note" accept="image/*" aria-label="사진에서 글자 가져오기"></label></details>
 
       <div style="margin-top:16px;display:flex;gap:8px">
         <button class="btn" id="save" type="button">저장하기</button>
@@ -377,6 +402,7 @@ function scaleVal(id){ const b=$("#"+id+" button[aria-pressed=true]"); return b?
 function setScale(id,v){ $("#"+id).querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed", String(v!=null && Number(b.dataset.v)===v))); }
 buildScale("mood",1,10); buildScale("energy",1,10); buildScale("anxiety",0,10); buildScale("irritability",0,10);
 
+const STAGES=[["stAwake","awake","깸"],["stRem","rem","렘"],["stLight","light","얕은"],["stDeep","deep","깊은"]];
 const symBox = $("#symptoms");
 [...SYMPTOMS, CRISIS].forEach(s=>{ const b=el("button",{type:"button","aria-pressed":"false",text:s}); if(s===CRISIS) b.className="danger"; b.dataset.v=s; symBox.append(b); });
 symBox.addEventListener("click", e=>{ const b=e.target.closest("button"); if(!b) return; const v=b.dataset.v;
@@ -411,7 +437,7 @@ function updateVals(){
   MED_SLOTS.filter(c=>state.care.has(c)).forEach(c=>pv.append(el("div",{text:`${short(c)}: ${medItems(c).join(", ")||"약 구성이 아직 없어요. 아래 ‘약 구성 관리’에서 먼저 저장해 주세요."}`})));
   if(state.care.has(VISIT)) pv.append(el("div",{text:`병원 진료: ${prettyDate($("#date").value||today())} ${$("#time").value||nowHM()} · 이 시각 전후로 기록을 나눠 정리해요`}));
 }
-let timeEdited=false;
+let timeEdited=false, shotDate=null;
 $("#time").addEventListener("input", ()=>{ timeEdited=true; });
 const closeFolds = () => document.querySelectorAll("#tab-write details.fold").forEach(d=>d.open=false);
 $("#tab-write").addEventListener("input", ()=>updateVals());
@@ -427,7 +453,8 @@ setTimeout(()=>{ loadDraft(); updateVals(); },0);
 function resetForm(){
   state.editId=null; timeEdited=false; state.sym.clear();
   ["mood","energy","anxiety","irritability"].forEach(id=>setScale(id,null));
-  ["sleepH","sleepM","sleepScore","bed","wake","events","note","careNote","eatNote","sleepQ"].forEach(id=>$("#"+id).value="");
+  ["sleepH","sleepM","sleepScore","bed","wake","events","note","careNote","eatNote","sleepQ",...STAGES.map(x=>x[0])].forEach(id=>$("#"+id).value="");
+  $("#shotResult").classList.add("hidden"); shotDate=null;
   $("#sleepDate").value=defaultSleepDate(); sleepHint(); $("#daily").open=false;
   state.care.clear(); paintCare(); state.eat.clear(); paintEat();
   symBox.querySelectorAll("button").forEach(b=>b.setAttribute("aria-pressed","false"));
@@ -440,6 +467,7 @@ function loadIntoForm(e){
   state.editId=e.id; state.author=e.author; renderAuthor();
   $("#date").value=e.date; $("#time").value=entryTime(e); setScale("mood",e.mood); setScale("energy",e.energy); setScale("anxiety",e.anxiety); setScale("irritability",e.irritability);
   $("#sleepH").value = e.sleep!=null ? Math.floor(Math.round(e.sleep*60)/60) : ""; $("#sleepM").value = e.sleep!=null ? Math.round(e.sleep*60)%60 : ""; $("#sleepScore").value = e.sleepScore ?? ""; $("#sleepQ").value=e.sleepQ||""; $("#careNote").value=e.careNote||""; $("#eatNote").value=e.eatNote||"";
+  STAGES.forEach(([id,k])=>$("#"+id).value=(e.stages&&e.stages[k])??""); $("#shotResult").classList.add("hidden"); shotDate=null;
   $("#bed").value=e.bed||""; $("#wake").value=e.wake||""; $("#sleepDate").value = e.kind==="sleep" ? e.date : defaultSleepDate(); sleepHint();
   state.eat=new Set(e.eat||[]); paintEat();
   state.care=new Set(e.care||[]); paintCare();
@@ -474,13 +502,13 @@ const paintCare = () => careBox.querySelectorAll("button").forEach(b=>b.setAttri
 
 /* ---------- 작성 중 자동 보관 ---------- */
 const DRAFT_KEY="moodDraft";
-const TXT=["date","time","sleepDate","bed","wake","sleepH","sleepM","sleepScore","sleepQ","careNote","eatNote","events","note"];
+const TXT=["date","time","sleepDate","bed","wake","sleepH","sleepM","sleepScore","sleepQ","careNote","eatNote","events","note",...STAGES.map(x=>x[0])];
 function saveDraft(){
   if(state.editId) return;
   const d={author:state.author, sym:[...state.sym], care:[...state.care], eat:[...state.eat]};
   TXT.forEach(id=>d[id]=$("#"+id).value);
   ["mood","energy","anxiety","irritability"].forEach(id=>d[id]=scaleVal(id));
-  const has = d.sym.length || d.care.length || d.careNote || d.eat.length || d.eatNote || d.bed || d.wake || d.sleepH || d.sleepM || d.sleepScore || d.mood!=null || d.energy!=null || d.anxiety!=null || d.irritability!=null || d.sleep || d.sleepQ || d.appetite || d.meds || d.events || d.note;
+  const has = d.sym.length || d.care.length || d.careNote || d.eat.length || d.eatNote || d.bed || d.wake || d.sleepH || d.sleepM || d.sleepScore || STAGES.some(x=>d[x[0]]) || d.mood!=null || d.energy!=null || d.anxiety!=null || d.irritability!=null || d.sleep || d.sleepQ || d.appetite || d.meds || d.events || d.note;
   store.set(DRAFT_KEY, has? JSON.stringify(d) : "");
 }
 function loadDraft(){
@@ -501,6 +529,334 @@ formCard.addEventListener("input", ()=>setTimeout(saveDraft,0));
 formCard.addEventListener("change", ()=>setTimeout(saveDraft,0));
 formCard.addEventListener("click", e=>{ if(e.target.closest("button")) setTimeout(saveDraft,0); });
 $("#discardDraft").addEventListener("click", ()=>{ store.set(DRAFT_KEY,""); resetForm(); });
+
+/* ---------- 사진에서 읽기 ---------- */
+/* 손글씨체 같은 휴대폰 글꼴은 일반 인식기가 3·8·9를 헷갈려서, 숫자 모양을 직접 견줘 읽음 */
+const GW=10, GH=14;
+// 이미지 일부(원본 픽셀 좌표)를 키워서 이어진 획 덩어리(글자)로 나눔
+function glyphBoxes(src, x, y, w, h, targetH){
+  const k=targetH/h, c=document.createElement("canvas"); c.width=Math.max(1,Math.round(w*k)); c.height=Math.max(1,Math.round(h*k));
+  const g=c.getContext("2d",{willReadFrequently:true}); g.imageSmoothingQuality="high"; g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(src,x,y,w,h,0,0,c.width,c.height);
+  const W=c.width,H=c.height,d=g.getImageData(0,0,W,H).data,v=new Uint8Array(W*H),hist=new Array(256).fill(0); let tot=0;
+  for(let i=0;i<v.length;i++){ v[i]=(d[i*4]*77+d[i*4+1]*150+d[i*4+2]*29)>>8; hist[v[i]]++; tot+=v[i]; }
+  let wb=0,sb=0,best=-1,th=128; for(let t=0;t<256;t++){ wb+=hist[t]; if(!wb) continue; const wf=v.length-wb; if(!wf) break; sb+=t*hist[t]; const q=wb*wf*Math.pow(sb/wb-(tot-sb)/wf,2); if(q>best){best=q;th=t;} }
+  let dark=0; for(const p of v) if(p<=th) dark++;
+  const inv=dark>v.length/2, on=i=>inv?v[i]>th:v[i]<=th, seen=new Uint8Array(W*H), out=[];
+  for(let s=0;s<v.length;s++){ if(seen[s]||!on(s)) continue; const st=[s], px=[]; seen[s]=1; let x0=W,x1=0,y0=H,y1=0;
+    while(st.length){ const p=st.pop(), X=p%W, Y=(p-X)/W; px.push(p); if(X<x0)x0=X; if(X>x1)x1=X; if(Y<y0)y0=Y; if(Y>y1)y1=Y;
+      for(let dy=-1;dy<=1;dy++) for(let dx=-1;dx<=1;dx++){ const a=X+dx,b=Y+dy; if(a<0||b<0||a>=W||b>=H) continue; const q=b*W+a; if(!seen[q]&&on(q)){ seen[q]=1; st.push(q); } } }
+    if(px.length<6) continue; out.push({x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,px,W}); }
+  return out.sort((a,b)=>a.x-b.x);
+}
+// 덩어리를 10×14 칸 농도로 줄임
+function glyphSig(b){
+  const a=new Float32Array(GW*GH), n=new Float32Array(GW*GH), set=new Set(b.px);
+  for(let y=0;y<b.h;y++) for(let x=0;x<b.w;x++){ const i=Math.min(GH-1,Math.floor(y*GH/b.h))*GW+Math.min(GW-1,Math.floor(x*GW/b.w)); n[i]++; if(set.has((b.y+y)*b.W+b.x+x)) a[i]++; }
+  return [...a].map((v,i)=>n[i]?v/n[i]:0);
+}
+function glyphHoles(b){ // 막힌 구멍 수 (8은 2개, 0·6·9는 1개)
+  const W=b.w+2,H=b.h+2,m=new Uint8Array(W*H); b.px.forEach(p=>{ const X=p%b.W,Y=(p-X)/b.W; m[(Y-b.y+1)*W+X-b.x+1]=1; }); let n=0;
+  for(let s=0;s<m.length;s++){ if(m[s]) continue; let c=0; const st=[s]; m[s]=1; while(st.length){ const p=st.pop(),X=p%W; c++; if(X>0&&!m[p-1]){m[p-1]=1;st.push(p-1);} if(X<W-1&&!m[p+1]){m[p+1]=1;st.push(p+1);} if(p>=W&&!m[p-W]){m[p-W]=1;st.push(p-W);} if(p<m.length-W&&!m[p+W]){m[p+W]=1;st.push(p+W);} } if(s===0||c>b.w*b.h*.012) n++; }
+  return n-1; }
+function glyphDigit(b){ // {d, dist, gap}
+  const s=glyphSig(b), ar=b.w/b.h, holes=glyphHoles(b), by={};
+  for(const [d,tar,hex] of DIGITS){ let e=0; for(let i=0;i<s.length;i++){ const t=parseInt(hex[i],16)/15; e+=(s[i]-t)*(s[i]-t); } e=e/s.length+Math.pow(Math.log(ar/tar),2)*.12+(holes===HOLES[d]?0:.05); if(by[d]==null||e<by[d]) by[d]=e; }
+  const o=Object.entries(by).sort((a,b)=>a[1]-b[1]); return {d:Number(o[0][0]),dist:o[0][1],gap:o[1][1]-o[0][1]}; }
+const HOLES=[1,0,0,0,1,0,1,0,2,1];
+// 붙어 버린 두 숫자를 가운데쯤 가장 얇은 곳에서 나눔
+function glyphSplit(b){
+  if(b.w/b.h<1.12) return [b];
+  const col=new Array(b.w).fill(0); b.px.forEach(p=>col[p%b.W-b.x]++);
+  let cut=0,m=1e9; for(let x=Math.floor(b.w*.36);x<=b.w*.64;x++){ const q=col[x]+Math.abs(x/b.w-.5)*b.h*.25; if(q<m){m=q;cut=x;} }
+  return [b.px.filter(p=>p%b.W-b.x<cut), b.px.filter(p=>p%b.W-b.x>cut)].filter(px=>px.length>5).map(px=>{ let x0=1e9,x1=0,y0=1e9,y1=0; px.forEach(p=>{ const X=p%b.W,Y=(p-X)/b.W; x0=Math.min(x0,X);x1=Math.max(x1,X);y0=Math.min(y0,Y);y1=Math.max(y1,Y); }); return {x:x0,y:y0,w:x1-x0+1,h:y1-y0+1,px,W:b.W}; });
+}
+// 쌍점(:)을 찾아 그 양옆의 숫자 덩어리를 모음
+function glyphTimes(bs){
+  const out=[], big=bs.length?Math.max(...bs.map(b=>b.h)):0, dot=b=>b.w<big*.36&&b.h<big*.36;
+  for(let i=0;i<bs.length;i++) for(let j=i+1;j<bs.length&&bs[j].x-bs[i].x<big*.2;j++){
+    const a=bs[i],b=bs[j]; if(!dot(a)||!dot(b)||Math.abs(a.y-b.y)<big*.2) continue;
+    const x0=Math.min(a.x,b.x), x1=Math.max(a.x+a.w,b.x+b.w), R=[], Lf=[]; let e=x1;
+    for(const c of bs){ if(c.x<x1-1||dot(c)) continue; if(c.x-e>big*.3||R.length>=2) break; R.push(...glyphSplit(c)); e=c.x+c.w; }
+    e=x0; const ref=R[0]?R[0].h:big*.8; for(const c of bs.slice().reverse()){ if(c.x+c.w>x0+2||dot(c)) continue; if(e-(c.x+c.w)>ref*.24||Lf.length>=2||c.h<ref*.7) break; Lf.unshift(...glyphSplit(c)); e=c.x; }
+    if(R.length===2&&(Lf.length===1||Lf.length===2)) out.push({h:Lf,m:R,x:x0});
+  }
+  return out;
+}
+const DIGITS=[[1,0.76,"0038ff800004ffffd0002dfffff000fffffff000dfd4ffa0000000ffa0000000ffa0000000ffa0000000ff70000000ff5000008ffff8302dfffffff58fffffffff38dffb8fa4"],
+[1,0.7,"008fff50000bffffa000afffffa000ffffffa000dfbfffa000000affa000000affa000000affa000000aff5000000aff5000000fffd0408ffffffffddfffffffff5f8dfffff8"],
+[3,0.74,"003cfc300008fffffc207ffc8cff80dfd0003fd35f80000fff0300002fff0000005ff800037acf80000dfffd200000aff80000300df50005fcadf50003dfffc200000ad30000"],
+[8,0.78,"02fafff8000dffffffa08fff88fff4ff82005ffaff00000af8af30000af8afd2005ff88ffdacfff00ffffffd303ffcfff300aff20ff000aff33ff0003fffffa00005fffa3000"],
+[1,0.71,"0005aca200008ffff5000afffff200affffff000dfd8fff0000000fff5000000fff5000000fff2000000ff80000000ffd0000038fff8000dfffffffd8fffffffff3bd88dfff8"],
+[0,0.87,"02adffc5000fffffff808fffffffa0dffd008ff4fff3005fffff40000ffffa00000ffffc00000ffaff40003ffbdff5008ff8affd88ffd0afffffff800dffffff300388fa8000"],
+[2,0.72,"008fffa5000dffffffd85fff88ffffdfd0007ffffd00005fff8300008fff000003dff800003dff700005fffa0005ffff50003ffffa0000affffd8b502ffffffffd0588fffffb"],
+[5,0.67,"affffff500fffffffa00ffd8fd8300ff85555200fffffffd00ffffffffa3afd403fff83a20000cff0000000aff3400000dffafa302dffafffffffff48dfffffc5000afff4000"],
+[3,0.72,"005cff80002cffffff30afffffffd0ffd530cff8df00005ffb5500000ffd0000003ff8000257dff5000affffa00003ffff500000dfff30008affff0005fffff50005ffff8000"],
+[1,0.67,"00003dd300008bfff8003dfffff800dffffff800fffffff8002555aff80000008ff80000008ff80000008ffa000000bff800008ffffb0008ffffffff08ffffffff04ff88bf88"],
+[4,0.85,"000007d30000008ffa000005fffa00003ffffa0000fffffa000affd5fa008fff45fd00dffffdffd4fffffffffd8d888dffd0000005ff80000005ff50000000fd00000000a300"],
+[6,0.7,"008cfffa8004fffffff05ffffffff8dffd003880fff5000000ffffffd800ffffffffb0fffffffff8ffff305ff8fffa000fffffff408fff8ffffffffa08ffffffb0004afffb40"],
+[4,0.78,"000003cf5000003fffa00004ffffa0005fffffa000dfffffa008ffffffa03ffff0afa0dfffffffffffffffffff8fffd8ffff000000aff80000008ff40000005fd00000000f30"],
+[9,0.82,"07adffd8000fffffff303ffd87dff55fd0005ffbcf70000dffff50000affff80003dfbffd500cff5ffffffffd02cffffff8000388dff50000000ff30000000df000000003d00"],
+[6,0.76,"0008fff80003ffffffd00cfffffff33ffd405bf07ffd852350affffff400ffffffffd0fffffffff5fff8038ffbdff7005ffa3fff83fff80affffffc000bfffff0000058a8400"],
+[4,0.78,"0000007dc000003ffff00000affff0002afffff0008ffffff004ffff8ff03ffff40ff8dfffa08ffdffffffffffafffffffff28a55adfff0000003ff80000000ff80000000bd0"],
+[9,0.81,"003afd800005fffffd300fffadffa08ff702afd3afa0005ff8ffa0005ffdffa0005ff8fff2008ff0ffffffffd0adffffffa00075dfff2000000dfd00000007f700000003f000"],
+[1,0.61,"003adffa0000ffffff804ffffffb00fffffff4005a85dff80000008ffb0000008ff80000008ff80000008fff000000dfff00004bffff884fffffffff8fffffffff48ffffffff"],
+[0,0.87,"03dfffc3000affffff308ffd8fffd0aff800fffbffb000afffff00003fffdd00000fffad30005ffdaff300dff4affd8affd0dfffffff50fffffff800fdbfff30008005850000"],
+[2,0.76,"00affff8000dffffffd08ffa55dff8fff3005ff8dd80000ffa5000005fff000003fffb00003dffa00008fffb0003dfffa0003ffffd0000afffffaaa8afffffffff38fffffffb"],
+[5,0.74,"5affa85500ffffffff50fffffffd20ff80000000ffffffda20ffffffff80cffa57ffc05fb300dff40000000dfa0000005ff88a5300dff3fffd83ffa07cfffffd2000bfffd000"],
+[8,0.76,"019fffd9101dffaaffd09fb2003df8df200001feff000000dfdf100002fd9f90000af82dffbbdfc00afffff8105fe75ff0008f700af0008fb56ff0001dffffa000029fd81000"],
+[8,0.76,"039fffd8103ffdaaffb0afb0003df5fe100003fbfa000000fffd000003faaf90001df33efebbefa00cfffff8005fe76fd0008f500df0008fb38fe0003fffff800003afd70000"],
+[9,0.77,"018dfeb4001dffffff509fe5018fd0df50000df8ff100008fdff000008faef30000bfaafb3029ff13fffdfffc003dfffff70001555ff20000000ff00000004fe00000001d600"],
+[3,0.71,"019dfea5001dffffff809fd703cff3df70000cface100006ff00000007fd0000000cfa000355aff5002fffffa00005befb00003008fa000afaadfa0008fffff500007afb5000"],
+[9,0.75,"016cffb8000dffffffa08ff6005ff8df800008fcff000002ffff000002ffef50000afd8fe4008ff91dfffffff2028ffffff0000355dfc0000000bf70000000bf20000000ac00"],
+[7,0.8,"affffffdd5ffffffffffff85578ffcef00000ff5bf50001ff2bf50008fc0af2000bf50000000ef30000005ff0000000af80000000cf50000003ff20000005f900000000a6000"],
+[9,0.75,"039cfdb6101dffffffd0aff4006ff5bf70000cfdff000005ffff000005ffef30000cffafe3008ff61dfffffff0028fffffc0000455df70000000bf50000000ff20000000b800"],
+[7,0.78,"9fffffffc8ffffffffffffd5567dffef500007ffbf50000afcbf70000ff56f50003ff0000000cfc0000000ff50000003ff20000008fd0000000bf80000000bf500000008a000"],
+[1,0.72,"0002df5000005fffa00008ffffa000dfffffa000ffa2ff70005000ff50000000ff50000000ff50000000ff00000005ff00000007ff20003dffffffd58ffffffffd0888888fa0"],
+[0,0.83,"003dffd70003ffffffa00dff87dff85ff8003dff7fd00007ffdfa00005ffff500000ffff300005ffdf700007ff8fd0000dff5ffa00affd3ffffffff002cffffd500008ffa000"],
+[9,0.78,"008bffba101cffbcffd26ff7005df5bf800003f8ff000000fdbf400000fdbf900005f89fd0004ff51dffdffff3019effefe00002538fa0000000af60000000ef40000000ad00"],
+[8,0.57,"018bbffdb80affffffffbfe200004dff20000003ff00000000ff10000004aff500008f2dffffffff0dffffffe82ffd8affc08ff0008fc09ff888bfa02dffffff50028ffda200"],
+[7,0.82,"3cffaaea52bfffffffffdffffcafff9f70000cff8fa0001ffc5f70009ff70f5000bff5070000efc0000000ff20000007ff0000002dfc0000005ffa0000003ff3000000084000"],
+[0,0.84,"0003ab300002cffffa508cfffffff0ffffa9fff5fff7002ff8ffd2000dfaffa0000afdffa0000fffbff2000ffa9ffa017ff52ffffffff30cffffffd002affff70000008f5000"]];
+// 글자 인식(Tesseract)은 이 기기의 브라우저 안에서 돌아요. 사진은 어디에도 보내거나 저장하지 않아요.
+const OCR_URL="https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/tesseract.min.js", OCR_SRI="sha384-2BQ3U3OdKOb0Uczxqr41I9UvZkzr4V9Hv8uSzMMZAlmhsFClvdZX5wi5fDCzG+tM";
+const ocrWorkers={}; let ocrBusy=false;
+function getOcr(lang){
+  if(!ocrWorkers[lang]) ocrWorkers[lang]=(async()=>{
+    if(!window.Tesseract) await new Promise((ok,no)=>{ const s=el("script",{src:OCR_URL,integrity:OCR_SRI,crossorigin:"anonymous"}); s.onload=ok; s.onerror=()=>{ s.remove(); no(new Error("load")); }; document.head.append(s); });
+    return window.Tesseract.createWorker(lang,1,{
+      workerPath:"https://cdn.jsdelivr.net/npm/tesseract.js@7.0.0/dist/worker.min.js",
+      corePath:"https://cdn.jsdelivr.net/npm/tesseract.js-core@7.0.0",
+      langPath:"https://cdn.jsdelivr.net/npm/@tesseract.js-data/"+lang+"@1.0.0/4.0.0_best_int"});
+  })().catch(e=>{ delete ocrWorkers[lang]; throw e; });
+  return ocrWorkers[lang];
+}
+// 흑백으로 바꾸고, 어두운 화면(다크 모드)은 뒤집어서 읽기 쉽게 함
+// part={x,y,w,h}(원본 픽셀)를 주면 그 부분만 읽음
+function prepImage(bmp, width, part){
+  const q=Object.assign({x:0,y:0,w:bmp.width,h:bmp.height},part), k=Math.min(width/q.w, 9000/q.h), c=document.createElement("canvas");
+  c.width=Math.max(1,Math.round(q.w*k)); c.height=Math.max(1,Math.round(q.h*k));
+  const g=c.getContext("2d",{willReadFrequently:true}); g.imageSmoothingQuality="high"; g.fillStyle="#fff"; g.fillRect(0,0,c.width,c.height); g.drawImage(bmp,q.x,q.y,q.w,q.h,0,0,c.width,c.height);
+  const im=g.getImageData(0,0,c.width,c.height), d=im.data; let sum=0;
+  for(let i=0;i<d.length;i+=4){ const v=(d[i]*77+d[i+1]*150+d[i+2]*29)>>8; d[i]=v; sum+=v; }
+  const inv=sum/(d.length/4)<128;
+  for(let i=0;i<d.length;i+=4){ const v=inv?255-d[i]:d[i]; d[i]=d[i+1]=d[i+2]=v; }
+  g.putImageData(im,0,0); return {c,k,q};
+}
+// lines에 배열을 주면 줄마다 {t:글, x,y,w,h:원본 픽셀 위치}를 담음
+async function readImage(bmp, width, psm, lang, part, lines){
+  const w=await getOcr(lang||"kor"); await w.setParameters({tessedit_pageseg_mode:String(psm)});
+  const {c,k,q}=prepImage(bmp,width,part), {data}=await w.recognize(c,{},{text:true,blocks:!!lines});
+  if(lines) (data.blocks||[]).forEach(b=>b.paragraphs.forEach(o=>o.lines.forEach(l=>{ const e=l.bbox; lines.push({t:tight(l.text),x:q.x+e.x0/k,y:q.y+e.y0/k,w:(e.x1-e.x0)/k,h:(e.y1-e.y0)/k}); })));
+  return data.text||"";
+}
+const tight = s => s.replace(/\s+([가-힣])/g,"$1").replace(/([가-힣])\s+/g,"$1").trim();
+const DUR=/([\d?]{1,2})시간(?:([\d?]{1,2})분)?|([\d?]{1,3})분/g; // 손글씨 글꼴의 3이 ?로 읽히곤 함
+const q3 = x => Number(String(x||0).replace(/\?/g,"3"));
+const durs = s => [...s.matchAll(DUR)].filter(m=>m[3]==null||!/(^|[^면깬])시간\s*$/.test(s.slice(0,m.index))).map(m=>m[3]!=null?q3(m[3]):q3(m[1])*60+q3(m[2])).filter(v=>v<=1440);
+const LABELS=[["actual",/실제수면(?:시간)?/],["awake",/수면중깸|깨어있음|깬시간|수면중(?!산소|혈중|심박|호흡|피부)\S{0,2}(?=\s*[\d?%])/],["rem",/[렘램]수면|REM/i],["light",/[얕얄얇얀앞얏알][은윤]?수면/],["deep",/[깊길젊질긴][은윤]?수면/],["total",/총수면시간|수면시간/]];
+function lineLabels(s){ const out=[]; let t=s;
+  for(const [k,re] of LABELS){ const m=t.match(re); if(m){ out.push([m.index,k]); t=t.slice(0,m.index)+"□".repeat(m[0].length)+t.slice(m.index+m[0].length); } }
+  return out.sort((a,b)=>a[0]-b[0]).map(x=>x[1]); }
+function to24(ap,h,m){ h=Number(h); m=Number(m); if(h>23||m>59) return null; if(/오후|PM/i.test(ap||"")&&h<12) h+=12; if(/오전|AM/i.test(ap||"")&&h===12) h=0; return h*60+m; }
+const hmStr = t => pad(Math.floor(t/60))+":"+pad(t%60);
+const scoreNums = s => [...s.replace(DUR," ").replace(/\d+월\d+일?/g," ").replace(/\d+\s*[:;]\s*\d+/g," ").replace(/\d+(?:\.\d+)?\s*(%|℃|°|회|일|월|시|분|bpm)/gi," ").replace(/\/\s*100/g," ").matchAll(/\d{1,3}/g)].map(m=>Number(m[0])).filter(n=>n>=10&&n<=100);
+// 오전·오후가 빠졌으면 수면 시간과 가장 잘 맞는 쪽으로. 수면 시간보다 짧은 구간(취침 추천 시간 등)은 버림
+function pickRange(ts, total, actual){
+  const cand=ts.map(([ap,h,m])=>{ const t=to24(ap,h,m); return t==null?[]:(ap||Number(h)>12||Number(h)===0)?[t]:[t,(t+720)%1440]; });
+  const goal=total??actual??420; let best=null;
+  cand[0].forEach((a,x)=>cand[1].forEach((b,y)=>{ const span=(b-a+1440)%1440; if(span<60||span>1080||span<(total??actual??0)-5) return; const c=Math.abs(span-goal)+x+y; if(!best||c<best.c) best={a,b,c,span}; }));
+  return best?{bed:hmStr(best.a),wake:hmStr(best.b),span:best.span}:null;
+}
+function parseSleep(text, base){
+  const L=text.split("\n").map(tight).filter(Boolean), r={};
+  // 시간 길이: 같은 줄에서 이름과 값을 짝짓고, 없으면 바로 아랫줄·윗줄에서 찾음
+  const put=(ks,ds)=>ks.forEach((k,i)=>{ if(r[k]==null) r[k]=ds[i]; });
+  L.forEach((s,i)=>{ const ks=lineLabels(s); if(!ks.length) return; const ds=durs(s);
+    if(ds.length){ if(ds.length>=ks.length) put(ks,ds); return; }
+    for(const j of [i+1,i-1]){ const n=L[j]; if(!n||lineLabels(n).length) continue; const d=durs(n); if(d.length===ks.length){ put(ks,d); return; } } });
+  // 수면 단계 네 줄은 순서가 늘 같아서(깸·렘·얕은·깊은), 이름이 흐리게 읽힌 줄은 자리로 알아냄
+  const order=["awake","rem","light","deep"], one=L.map(s=>({k:lineLabels(s).filter(k=>order.includes(k))[0], n:0, d:durs(s), pct:/%|\d/.test(s.replace(DUR,""))})).map((x,n)=>({...x,n})).filter(x=>x.d.length===1&&(x.k||x.pct));
+  for(let i=0;i+4<=one.length;i++){ const w=one.slice(i,i+4), hit=w.filter((x,j)=>x.k===order[j]).length; if(hit>=2 && w[3].n-w[0].n<=9 && w.every((x,j)=>!x.k||x.k===order[j])){ w.forEach((x,j)=>r[order[j]]=x.d[0]); break; } }
+  // 취침~기상: 한 줄에 시각이 두 개 있는 곳
+  for(const s of L){
+    const ts=[...s.matchAll(/(오전|오후|AM|PM)?\s*(\d{1,2})[:;](\d{2})(?!\d)\s*(AM|PM)?/gi)]; if(ts.length!==2) continue;
+    const ap=ts.map(m=>m[1]||m[4]); const between=s.slice(ts[0].index+ts[0][0].length, ts[1].index);
+    if(!/[-~–—_]/.test(between) && !(ap[0]&&ap[1])) continue;
+    const b=pickRange(ts.map((m,i)=>[ap[i],m[2],m[3]]), r.total, r.actual); if(b){ Object.assign(r,b); break; }
+  }
+  // 수면 점수 (에너지 점수는 제외)
+  for(let i=0;i<L.length && r.score==null;i++){ const at=L[i].search(/수면점수(?!에)/); if(at<0) continue;
+    r.scoreInline=scoreNums(L[i].slice(at)).length>0; const near=[L[i].slice(at),L[i+1],L[i-1],L[i+2]]; for(const s of near){ if(!s||/에너지|평균|시간|%/.test(s.slice(0,40).replace(DUR,""))) continue; const n=scoreNums(s); if(n.length){ r.score=n[0]; break; } } }
+  if(r.score==null && L.some(s=>/수면/.test(s))) for(const s of L){ if(/에너지|평균/.test(s)) continue; const m=s.match(/(?:^|\D)(\d{2,3})점(?!수)/); if(m&&Number(m[1])<=100){ r.score=Number(m[1]); break; } }
+  // 날짜: 화면에는 일어난 날이 나오므로 가장 늦은 날짜를 '일어난 날'로 봄
+  const ref=base||today(), y=Number(ref.slice(0,4)), ds=[];
+  for(const m of L.join("\n").matchAll(/(\d{1,2})월(\d{1,2})일/g)){ const mo=Number(m[1]), da=Number(m[2]); if(mo<1||mo>12||da<1||da>31) continue;
+    let v=`${y}-${pad(mo)}-${pad(da)}`; if(v>addDays(ref,1)) v=`${y-1}-${pad(mo)}-${pad(da)}`; if(v<=ref) ds.push(v); }
+  if(ds.length) r.wakeDate=ds.sort().pop();
+  return r;
+}
+// 캡처 파일 이름(Screenshot_20261225_…)에 찍은 날짜가 있으면 참고함
+function fileDay(f){ const m=/(20\d{2})[-_.]?(0[1-9]|1[0-2])[-_.]?(0[1-9]|[12]\d|3[01])(?!\d)/.exec(f.name||""); const v=m&&`${m[1]}-${m[2]}-${m[3]}`; return v&&v<=today()?v:null; }
+const fillIn=(a,b)=>{ if(!a.bed&&b.bed){ a.bed=b.bed; a.wake=b.wake; a.span=b.span; }
+  if(a.score==null&&b.score!=null){ a.score=b.score; a.scoreUnsure=b.scoreUnsure; }
+  if(!a.wakeDate&&b.wakeDate){ a.wakeDate=b.wakeDate; a.dateGuess=b.dateGuess; }
+  ["actual","total","awake","rem","light","deep"].forEach(k=>{ if(a[k]==null&&b[k]!=null){ a[k]=b[k]; if(k==="deep") a.stageUnsure=b.stageUnsure; } }); return a; };
+// 여러 번 읽은 시간 값 중에서 '수면 시간=실제+깸', '실제=렘+얕은+깊은'이 맞아떨어지는 조합을 고름
+function solveDurs(votes, pcts, mins){
+  const F=["total","actual","awake","rem","light","deep"], C={};
+  F.forEach(k=>{ const m=new Map([...(votes[k]||[])].map(([v,n])=>[v,Math.min(3,n)])); // 헷갈리기 쉬운 숫자(3·8·9·2·7)를 바꿔 본 값도 후보로
+    [...m.keys()].forEach(v=>{ const t=pad(Math.floor(v/60))+pad(v%60); for(let i=0;i<4;i++) for(const d of ({2:"3",7:"3",8:"39",9:"38",3:"289",0:"8"}[t[i]]||"")){ const u=t.slice(0,i)+d+t.slice(i+1), h=Number(u.slice(0,2)), n=Number(u.slice(2)); if(h<20&&n<60&&!(i<2&&h>14)&&!m.has(h*60+n)) m.set(h*60+n,-1); } });
+    C[k]=m.size?[...m]:[[null,0]]; });
+  // 화면에 적힌 비율(%)과 맞는 값에 가산점
+  const pc=(k,v,t)=>{ const m=pcts&&pcts[k]; if(!m||v==null||!t) return 0; const x=v/t*100; let g=0; for(const [q,n] of m) if(Math.abs(q-x)<=1.6) g=Math.max(g,2+Math.min(2,n)); return g; };
+  F.forEach(k=>{ const ms=mins&&mins[k]; if(!ms||C[k][0][0]==null) return;
+    [...ms].filter(v=>v<60).forEach(v=>{ [...votes[k].keys()].forEach(q=>{ const u=q-q%60+v; if(!C[k].some(c=>c[0]===u)) C[k].push([u,-1]); }); });
+    C[k].forEach(c=>{ if(ms.has(c[0]%60)) c[1]+=5; }); });
+  const eq=(a,b)=>a===b?5:Math.abs(a-b)===1?4:0; let best=null;
+  C.actual.forEach(([a,va])=>{ let A=null,B=null;
+    C.total.forEach(([t,vt])=>C.awake.forEach(([w,vw])=>{ const s=vt+vw+(a!=null&&t!=null&&w!=null?eq(t,a+w):0); if(!A||s>A.s) A={s,total:t,awake:w}; }));
+    C.rem.forEach(([x,vx])=>C.light.forEach(([y,vy])=>C.deep.forEach(([z,vz])=>{ const s=vx+vy+vz+pc("rem",x,A.total||a)+pc("light",y,A.total||a)+pc("deep",z,A.total||a)+(a!=null&&x!=null&&y!=null&&z!=null?eq(a,x+y+z):0); if(!B||s>B.s) B={s,rem:x,light:y,deep:z,next:B?B.s:-9}; else if(s>B.next) B.next=s; })));
+    const s=va+A.s+B.s; if(!best||s>best.s) best={...A,...B,actual:a,s,s_:B.s}; });
+  const all=(...k)=>k.every(x=>best[x]!=null);
+  best.close=all("rem","light","deep")&&best.next>best.s_-1.5;
+  best.okT=all("total","actual","awake")&&Math.abs(best.total-best.actual-best.awake)<=1; best.okS=all("actual","rem","light","deep")&&Math.abs(best.actual-best.rem-best.light-best.deep)<=1;
+  if(best.awake==null&&best.total!=null&&best.actual!=null&&best.total>best.actual) best.awake=best.total-best.actual;
+  return best;
+}
+const sureDigits = bs => { const o=bs.map(glyphDigit); return o.length&&o.every(x=>x.dist<.11&&x.gap>.035)?o.map(x=>x.d).join(""):null; };
+// 'n시간 mm분' 줄에서 모양이 확실한 두 자리 숫자들 (분 값을 고를 때 근거로 씀)
+function glyphMinutes(bmp, l){
+  const m=l.h*.35, bs=glyphBoxes(bmp,Math.max(0,l.x-m),l.y-m,Math.min(bmp.width-Math.max(0,l.x-m),l.w+2*m),l.h+2*m,72), out=[];
+  const g=bs.flatMap(b=>glyphSplit(b)).filter(b=>b.h>22).map(b=>{ const o=glyphDigit(b); return {...b,d:o.dist<.1&&o.gap>.035?o.d:null}; });
+  for(let i=1;i<g.length;i++){ const a=g[i-1],b=g[i]; if(a.d!=null&&b.d!=null&&b.x-a.x-a.w<a.h*.3&&Math.abs(a.h-b.h)<a.h*.25&&Math.abs(a.y-b.y)<a.h*.3) out.push(a.d*10+b.d); }
+  return out;
+}
+// 취침~기상 줄을 숫자 모양으로 읽음
+function glyphRange(bmp, lines, total, actual){
+  const c=lines.filter(l=>/[오모]|[전후런]/.test(l.t)&&(l.t.match(/\d/g)||[]).length>=5&&(l.t.match(/\d/g)||[]).length<=10&&!/시간|%|분/.test(l.t)&&/[-~–—]/.test(l.t)).sort((a,b)=>a.y-b.y).slice(0,6);
+  for(const l of c){ const m=l.h*.3, t=glyphTimes(glyphBoxes(bmp,l.x-m,l.y-m,l.w+2*m,l.h+2*m,64)); if(t.length!==2) continue;
+    const d=t.map(q=>[sureDigits(q.h),sureDigits(q.m)]); if(d.flat().some(x=>x==null)) continue;
+    const ap=(l.t.match(/[오모우]후|후|[오모][전런던]|전/g)||[]).map(x=>/후/.test(x)?"오후":"오전");
+    const b=pickRange(d.map((q,i)=>[ap.length===2?ap[i]:null,q[0],q[1]]), total, actual); if(b) return b; }
+  return null;
+}
+// 큰 점수 숫자: 숫자 모양으로 먼저 읽고, 안 되면 작게 줄여 여러 번 읽어 가장 많이 나온 값을 씀
+async function readScore(bmp, parts, seen){
+  for(const q of parts){
+    const bs=glyphBoxes(bmp,q.x,q.y,q.w,q.h,160).filter(b=>b.h>48&&b.y>1&&b.y+b.h<159&&b.w/b.h<2.2), big=bs.length?Math.max(...bs.map(b=>b.h)):0, row=bs.filter(b=>b.h>big*.85).flatMap(glyphSplit);
+    const s=row.length>=2&&row.length<=3?sureDigits(row):null; if(s&&Number(s)<=100) return {score:Number(s)};
+    const votes=[...seen]; let n=0;
+    for(const [w,psm] of [[320,6],[400,11],[500,6]]){ const t=await readImage(bmp,Math.round(w*q.w/bmp.width),psm,"kor",q), v=t.split("\n").map(tight).map(scoreNums).flat(); if(v.length){ votes.push(v[0],v[0]); n++; } }
+    if(!n) continue;
+    const c=new Map(); votes.forEach(v=>c.set(v,(c.get(v)||0)+1)); const [v,k]=[...c].sort((a,b)=>b[1]-a[1])[0], hol=row.map(glyphHoles).join("");
+    return {score:v, unsure:k*3<votes.length*2||(row.length===String(v).length&&hol!==[...String(v)].map(x=>HOLES[x]).join(""))};
+  }
+  return seen.length?{score:seen[0],unsure:true}:null;
+}
+async function readSleepShot(f){
+  const bmp=await createImageBitmap(f), W=bmp.width, H=bmp.height, base=fileDay(f), votes={}, pcts={}, mins={}, lines=[], seen=[]; let r={}, text="", inline=null, sol=null;
+  const top=H>W*3.6?{h:Math.round(W*3.3)}:null; // 긴 캡처는 필요한 값이 있는 위쪽부터
+  try{
+    const solved=()=>sol&&sol.okT&&sol.okS;
+    const pass=async(w,psm,part)=>{
+      const n0=lines.length, t=await readImage(bmp,w,psm,"kor",part,lines), p=parseSleep(t,base); text+="\n"+t;
+      ["total","actual","awake","rem","light","deep"].forEach(k=>{ if(p[k]!=null){ const m=votes[k]=votes[k]||new Map(); m.set(p[k],(m.get(p[k])||0)+1); } });
+      t.split("\n").map(tight).forEach(l=>{ const k=lineLabels(l), q=l.match(/([\d?]{1,2})\s*%/); if(k.length===1&&q&&["rem","light","deep"].includes(k[0])){ const m=pcts[k[0]]=pcts[k[0]]||new Map(), v=q3(q[1]); m.set(v,(m.get(v)||0)+1); } });
+      if(p.scoreInline&&inline==null) inline=p.score; else if(p.score!=null) seen.push(p.score);
+      lines.slice(n0).forEach(l=>{ const k=lineLabels(l.t); if(k.length===1&&/\d/.test(l.t)&&l.h<W*.08) glyphMinutes(bmp,l).filter(v=>![...l.t.matchAll(/([\d?]{1,2})\s*%/g)].some(m=>q3(m[1])===v)).forEach(v=>(mins[k[0]]=mins[k[0]]||new Set()).add(v)); });
+      fillIn(r,p); sol=solveDurs(votes,pcts,mins);
+    };
+    // 값이 있는 곳만 잘라서 크기를 바꿔 가며 다시 읽음
+    const area=(ks,up,down,need)=>{ const l=lines.filter(l=>lineLabels(l.t).some(k=>ks.includes(k))&&(!need||durs(l.t).length)).sort((a,b)=>a.y-b.y); if(!l.length) return null; const h=l.map(x=>x.h).sort((a,b)=>a-b)[l.length>>1], last=need?l[0]:l[l.length-1], y=Math.max(0,l[0].y-h*up); return {x:0,y,w:W,h:Math.min(H-y,last.y-y+h*down)}; };
+    const zoom=async()=>{ for(const [w,psm] of [[900,6],[700,6],[1400,6],[1100,6]]) for(const [ok,q] of [["okS",area(["rem","light","deep"],6,7)],["okT",area(["total","actual"],3,6,true)]]) if(q&&!sol[ok]) await pass(w,psm,q); };
+    await pass(1400,6,top);
+    if(!solved()){ if(sol.total!=null||sol.rem!=null||sol.light!=null||sol.deep!=null) await zoom(); }
+    if(!solved()&&!(sol.okT&&sol.rem==null&&sol.deep==null&&!top)){ await pass(900,11,top); if(!solved()) await zoom(); }
+    if(top&&(sol.deep==null||sol.actual==null)){ await pass(1400,6,null); if(!solved()) await zoom(); }
+    ["total","actual","awake","rem","light","deep"].forEach(k=>{ r[k]=sol[k]??undefined; }); r.stageUnsure=sol.close;
+    const g=glyphRange(bmp,lines,r.total,r.actual); if(g&&g.span>=(r.rem||0)+(r.light||0)+(r.deep||0)-5) Object.assign(r,g);
+    else if(r.bed&&r.span<(r.total??r.actual??((r.rem||0)+(r.light||0)+(r.deep||0)))-5){ delete r.bed; delete r.wake; delete r.span; }
+    // 점수 자리: '수면 점수' 글자 둘레, 또는 '○시간 ○분 | 수면 시간' 줄 바로 위 왼쪽
+    delete r.score; if(inline!=null) r.score=inline;
+    else { const parts=[], a=lines.find(l=>/수면점수(?!에)/.test(l.t)), b=lines.filter(l=>lineLabels(l.t).some(k=>k==="total"||k==="actual")&&durs(l.t).length).sort((x,y)=>x.y-y.y)[0];
+      if(a) parts.push({x:0,y:a.y+a.h*1.15,w:W,h:a.h*8.6},{x:0,y:a.y-a.h*8,w:W,h:a.h*7.9});
+      else if(b) parts.push({x:0,y:b.y-b.h*6.3,w:W*.36,h:b.h*6.1});
+      const v=await readScore(bmp,parts.map(q=>{ const y=Math.max(0,q.y); return {...q,y,h:Math.min(H-y,q.h-(y-q.y))}; }).filter(q=>q.h>8),a?seen:[]); if(v){ r.score=v.score; r.scoreUnsure=v.unsure; } }
+  } finally { bmp.close&&bmp.close(); }
+  if(!r.wakeDate){ const L=lines.map(l=>l.t), only=x=>L.some(s=>s.length<=7&&s.includes(x)), y=only("어제"), t=only("오늘"), lm=f.lastModified?ymd(new Date(f.lastModified)):null, d=base||((y||t)?(lm&&lm<=today()?lm:today()):null);
+    if(d){ r.wakeDate=y&&!t?addDays(d,-1):d; r.dateGuess=true; } }
+  return r;
+}
+function applySleep(r, extra){
+  const date=r.wakeDate?addDays(r.wakeDate,-1):null;
+  const stages=["rem","light","deep"].every(k=>r[k]!=null)?r.rem+r.light+r.deep:null;
+  const slept=r.actual ?? stages ?? (r.total!=null&&r.awake!=null&&r.total>r.awake ? r.total-r.awake : r.total);
+  const set=(id,v)=>{ if(v!=null) $("#"+id).value=v; };
+  // 저장하지 않은 다른 날 캡처 값이 섞이지 않게 비움
+  if(shotDate && shotDate!==date) ["sleepH","sleepM","sleepScore","bed","wake",...STAGES.map(x=>x[0])].forEach(id=>$("#"+id).value="");
+  if(date) $("#sleepDate").value=date;
+  shotDate=$("#sleepDate").value; sleepHint();
+  if(slept!=null){ set("sleepH",Math.floor(slept/60)); set("sleepM",slept%60); }
+  set("bed",r.bed); set("wake",r.wake); set("sleepScore",r.score);
+  STAGES.forEach(([id,k])=>set(id,r[k]));
+  const box=$("#shotLines"); box.textContent="";
+  const line=(t,warn)=>box.append(el("div",warn?{style:"color:var(--warn);margin-top:6px",text:t}:{text:t}));
+  box.append(el("b",{text:"이렇게 읽었어요. 캡처와 같은지 확인해 주세요."}));
+  line(`날짜: ${md(shotDate)} 밤 → ${md(addDays(shotDate,1))} 아침`);
+  if(slept!=null) line(`실제 수면: ${hm2(slept/60)}`);
+  if(r.bed) line(`취침 ${r.bed} · 기상 ${r.wake}`);
+  if(r.score!=null) line(`수면 점수: ${r.score}`);
+  if(r.scoreUnsure) line("점수 숫자가 또렷하지 않아요. 꼭 확인해 주세요.",true);
+  const st=stageText(r); if(st) line(`수면 단계: ${st}`);
+  if(r.stageUnsure) line("수면 단계 숫자가 또렷하지 않아요. 꼭 확인해 주세요.",true);
+  const miss=[slept==null?"수면 시간":null, !r.bed?"취침·기상 시각":null, r.score==null?"수면 점수":null].filter(Boolean);
+  if(miss.length) line(`못 찾은 값: ${miss.join(", ")}. 필요하면 아래에 직접 적어주세요.`,true);
+  if(!date) line("캡처에서 날짜를 찾지 못했어요. 아래 날짜가 맞는지 봐주세요.",true);
+  else if(r.dateGuess) line("화면에 날짜가 없어서 캡처한 날로 넣었어요. 맞는지 봐주세요.",true);
+  if((stages!=null&&r.actual!=null&&Math.abs(stages-r.actual)>4) || (r.span&&slept!=null&&slept>r.span+4) ||(r.total!=null&&r.actual!=null&&r.awake!=null&&Math.abs(r.total-r.actual-r.awake)>4)) line("숫자끼리 서로 맞지 않는 곳이 있어요. 잘못 읽었을 수 있으니 꼭 확인해 주세요.",true);
+  if(slept!=null&&r.actual==null&&stages==null&&r.awake==null) line("‘실제 수면 시간’이 안 보여서 전체 수면 시간을 넣었어요.",true);
+  if(!state.editId&&entries.some(e=>e.kind==="sleep"&&e.date===shotDate)) line("이날 밤 수면 기록이 이미 있어요. 저장하면 하나 더 생겨요.",true);
+  if(extra) line(extra,true);
+  $("#shotResult").classList.remove("hidden"); updateVals(); saveDraft();
+}
+const ocrFail = e => toast(e&&e.message==="load"?"글자 인식 기능을 불러오지 못했어요. 인터넷을 확인해 주세요":"사진을 읽지 못했어요. 다른 사진으로 해보세요");
+$("#sleepShot").addEventListener("change", async ev=>{
+  const files=[...ev.target.files]; ev.target.value=""; if(!files.length) return;
+  if(ocrBusy){ toast("다른 사진을 읽는 중이에요"); return; }
+  ocrBusy=true; const editing=state.editId, t=$("#sleepShotText"), label=t.textContent; $("#sleepShotBox").classList.add("busy"); $("#shotResult").classList.add("hidden");
+  try{
+    const got=[];
+    for(let i=0;i<files.length;i++){ t.textContent=`사진 읽는 중… ${files.length>1?`(${i+1}/${files.length}) `:""}처음엔 조금 걸려요`; got.push(await readSleepShot(files[i])); }
+    if(state.editId!==editing) return;
+    const sure=[...new Set(got.filter(r=>r.wakeDate&&!r.dateGuess).map(r=>r.wakeDate))].sort(), pick=sure[sure.length-1];
+    const use=sure.length>1?got.filter(r=>r.wakeDate===pick&&!r.dateGuess):got.slice().sort((a,b)=>(!!a.dateGuess)-(!!b.dateGuess));
+    const r=use.reduce((a,b)=>fillIn(a,b),{}); if(r.wakeDate&&!sure.length) r.dateGuess=true;
+    if(["actual","total","awake","rem","light","deep","bed","score"].every(k=>r[k]==null)){ toast("수면 정보를 찾지 못했어요. 삼성헬스 수면 화면인지 확인해 주세요"); return; }
+    applySleep(r, sure.length>1?`날짜가 다른 캡처가 섞여 있어서 ${md(pick)} 아침 것만 넣었어요. 나머지는 저장한 뒤 따로 올려주세요.`:null);
+  }catch(e){ ocrFail(e); }
+  finally{ ocrBusy=false; t.textContent=label; $("#sleepShotBox").classList.remove("busy"); }
+});
+$("#shotSave").addEventListener("click", ()=>$("#save").click());
+// 약 구성·상황·메모: 사진 속 글자를 칸에 이어 붙임 (저장은 직접 눌러야 됨)
+document.querySelectorAll("input[data-ocr]").forEach(inp=>inp.addEventListener("change", async ()=>{
+  const f=inp.files[0]; inp.value=""; if(!f) return;
+  if(ocrBusy){ toast("다른 사진을 읽는 중이에요"); return; }
+  ocrBusy=true; const editing=state.editId, id=inp.dataset.ocr, isMed=id.startsWith("med"), box=inp.parentNode, t=box.querySelector("span"), label=t.textContent; box.classList.add("busy"); t.textContent="사진 읽는 중…";
+  try{
+    const bmp=await createImageBitmap(f); let raw=(await readImage(bmp,1400,6)).split("\n");
+    if(isMed){ // 'mg' 같은 단위는 한글 인식이 숫자로 잘못 읽어서 영문 인식 결과로 바로잡음
+      const en=(await readImage(bmp,1400,6,"eng")).split("\n"); if(en.length===raw.length) raw=raw.map((s,i)=>{ for(const m of en[i].matchAll(/(\d+(?:\.\d+)?)\s*(mg|mcg|ml|g)\b/gi)) s=s.replace(new RegExp("(^|[^\\d.])"+m[1].replace(".","\\.")+"[\\d%]{2,4}(\\s+\\d+(?=\\s*[정캡T포]))?"),(q,a,b,at,all)=>a+m[1]+m[2]+(b||(/^\s*[정캡포]/.test(all.slice(at+q.length))?" ?":""))); return s; }); }
+    let lines=raw.map(s=>s.replace(/\s+/g," ").trim()).filter(s=>/[가-힣A-Za-z]{2}/.test(s));
+    if(isMed){ const drug=lines.filter(s=>/(정|캡슐|시럽|서방|mg|㎎|밀리그람|밀리그램)/i.test(s)&&/\d/.test(s)); if(drug.length) lines=drug; }
+    if(state.editId!==editing) return;
+    if(!lines.length){ toast("글자를 찾지 못했어요. 더 밝고 가깝게 찍어주세요"); return; }
+    if(isMed&&!box.nextElementSibling?.dataset.warn) box.after(el("div",{class:"notice","data-warn":"1",text:"약 이름과 용량(mg)은 잘못 읽힐 수 있어요. 약 봉투와 한 줄씩 비교한 뒤 저장해 주세요."}));
+    const a=$("#"+id); a.value=(a.value.trim()?a.value.trimEnd()+"\n":"")+lines.join("\n");
+    if(!isMed){ updateVals(); saveDraft(); }
+    toast(isMed?"약 이름과 용량이 맞는지 꼭 확인해 주세요":"글자를 넣었어요. 틀린 곳은 고쳐주세요");
+  }catch(e){ ocrFail(e); }
+  finally{ ocrBusy=false; box.classList.remove("busy"); t.textContent=label; }
+}));
 
 /* ---------- tabs ---------- */
 function showTab(t){
@@ -631,9 +987,12 @@ $("#save").addEventListener("click", async ()=>{
     bed: $("#bed").value||null, wake: $("#wake").value||null,
     sleep: (sH===""&&sM==="") ? null : Math.max(0,Math.min(24,(Number(sH)||0)+(Number(sM)||0)/60)),
     sleepScore: sc===""?null:Math.max(0,Math.min(100,Number(sc))), sleepQ: $("#sleepQ").value||null, by: uid||null };
+  const stg={}; STAGES.forEach(([id,k])=>{ const v=$("#"+id).value.trim(); if(v!=="") stg[k]=Math.max(0,Math.min(1440,Math.round(Number(v)||0))); });
+  srec.stages = Object.keys(stg).length ? stg : null;
   const moodEmpty = rec.mood==null && rec.energy==null && rec.anxiety==null && rec.irritability==null && !rec.symptoms.length && !rec.events && !rec.note && !rec.care.length && !rec.careNote && !rec.eat.length && !rec.eatNote;
-  const sleepEmpty = srec.sleep==null && srec.sleepScore==null && !srec.sleepQ && !srec.bed && !srec.wake;
+  const sleepEmpty = srec.sleep==null && srec.sleepScore==null && !srec.sleepQ && !srec.bed && !srec.wake && !srec.stages;
   if(moodEmpty && sleepEmpty){ toast("기분 점수나 메모 중 하나는 적어주세요"); return; }
+  let noStages=false;
   saving=true; $("#save").disabled=true;
   try{
     const newId = () => Date.now().toString(36)+Math.random().toString(36).slice(2,7);
@@ -642,8 +1001,9 @@ $("#save").addEventListener("click", async ()=>{
     const now = Date.now();
     rec.medsTaken = MED_SLOTS.filter(c=>state.care.has(c)).map(c=>({slot:c, items:medItems(c).slice()})).filter(m=>m.items.length);
     if(!moodEmpty){ const id = (prev && !editSleep) ? prev.id : newId(); rec.createdAt = (prev && !editSleep && prev.createdAt) || now; rec.updatedAt = now; await db.set(id, rec); }
-    if(!sleepEmpty){ const id = editSleep ? prev.id : newId()+"s"; srec.createdAt = (editSleep && prev.createdAt) || now; srec.updatedAt = now; await db.set(id, srec); }
-    toast(state.editId ? "수정했어요" : "저장했어요");
+    if(!sleepEmpty){ const id = editSleep ? prev.id : newId()+"s"; srec.createdAt = (editSleep && prev.createdAt) || now; srec.updatedAt = now; try{ await db.set(id, srec); }
+      catch(e){ if(!srec.stages) throw e; delete srec.stages; await db.set(id, srec); noStages=true; } } // 저장소 규칙이 새 항목을 막으면 나머지만이라도 저장
+    toast(noStages ? "수면 단계를 뺀 나머지만 저장했어요" : state.editId ? "수정했어요" : "저장했어요");
     if(!moodEmpty && state.care.has(VISIT) && !(prev && isVisit(prev))){ dayRange="cur"; setRange("cur"); renderDays(); }
     const hadCrisis = rec.symptoms.includes(CRISIS);
     resetForm();
@@ -711,7 +1071,9 @@ function periodButtons(box, activeId, onPick, extra){
 
 /* ---------- 날짜별 정리 ---------- */
 let dayRange="cur";
-const sleepText = e => [e.sleep!=null?`수면 ${hm2(e.sleep)}`:null, (e.bed&&e.wake)?`${e.bed} 취침 ~ ${e.wake} 기상`:(e.bed?`${e.bed} 취침`:(e.wake?`${e.wake} 기상`:null)), e.sleepScore!=null?`점수 ${e.sleepScore}`:null, e.sleepQ?`느낌 ${e.sleepQ}`:null].filter(Boolean).join(" · ");
+const stageText = g => g ? STAGES.filter(x=>g[x[1]]!=null).map(x=>`${x[2]} ${minText(g[x[1]])}`).join(", ") : null;
+const minText = m => m<60 ? `${m}분` : hm2(m/60);
+const sleepText = e => [e.sleep!=null?`수면 ${hm2(e.sleep)}`:null, (e.bed&&e.wake)?`${e.bed} 취침 ~ ${e.wake} 기상`:(e.bed?`${e.bed} 취침`:(e.wake?`${e.wake} 기상`:null)), e.sleepScore!=null?`점수 ${e.sleepScore}`:null, e.sleepQ?`느낌 ${e.sleepQ}`:null, stageText(e.stages)].filter(Boolean).join(" · ");
 function renderEntry(e){
   const box = el("div",{class:"entry"});
   const hm = entryTime(e);
